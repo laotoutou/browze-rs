@@ -186,5 +186,6 @@ describe("local", () => {
       expect((await b.listSessions()).map((s) => s.id)).toEqual([session.id]);
     }
     expect(await waitFor(() => !alive(pid), 5000)).toBe(true);
-  });
+    // A cold browser start on a CI runner plus the wait above exceed bun's 5 s default.
+  }, 30_000);
 });
