@@ -1,0 +1,45 @@
+[package]
+name = "browze"
+description = "One async API for hosted browser sessions (Steel, Browserbase, Kernel) and local Chromium: create, CDP URL, live view, close, profiles"
+readme = "../../README.md"
+keywords = ["browser", "cdp", "playwright", "agents", "chromium"]
+categories = ["api-bindings", "asynchronous", "web-programming"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[features]
+default = ["local", "steel", "browserbase", "kernel"]
+local = ["dep:tempfile", "dep:libc"]
+steel = []
+browserbase = []
+kernel = []
+schema = ["dep:schemars"]
+all = ["local", "steel", "browserbase", "kernel", "schema"]
+
+[dependencies]
+async-trait.workspace = true
+chrono.workspace = true
+reqwest.workspace = true
+schemars = { workspace = true, optional = true }
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile = { workspace = true, optional = true }
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = { workspace = true, optional = true }
+
+[dev-dependencies]
+tempfile.workspace = true
+wiremock.workspace = true
+
+[target.'cfg(unix)'.dev-dependencies]
+libc.workspace = true

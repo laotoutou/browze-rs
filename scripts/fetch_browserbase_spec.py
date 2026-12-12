@@ -7,7 +7,7 @@ pages of the endpoints this crate uses and merges their fragments into one spec:
     uv run --no-project --with pyyaml python -I scripts/fetch_browserbase_spec.py /tmp/bb-full.json
 
 then trim it with `scripts/trim_spec.py` (operations: see `x-trimmed-operations` in
-`crates/browserharbor/tests/fixtures/specs/browserbase.json`) and diff.
+`crates/browze/tests/fixtures/specs/browserbase.json`) and diff.
 """
 
 import json

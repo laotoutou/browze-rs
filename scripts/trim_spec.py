@@ -1,5 +1,5 @@
 """Trim a provider's OpenAPI spec to the operations this crate uses (plus every schema they
-reference), so the copy under `crates/browserharbor/tests/fixtures/specs/` stays small.
+reference), so the copy under `crates/browze/tests/fixtures/specs/` stays small.
 
     python3 -I scripts/trim_spec.py <full-spec.json> <out.json> "post /v1/sessions" ...
 

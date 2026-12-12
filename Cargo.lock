@@ -153,7 +153,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "browserharbor"
+name = "browze"
 version = "0.1.0"
 dependencies = [
  "async-trait",
@@ -173,10 +173,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "browserharbor-cli"
+name = "browze-cli"
 version = "0.1.0"
 dependencies = [
- "browserharbor",
+ "browze",
  "clap",
  "clap_complete",
  "libc",
@@ -192,10 +192,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "browserharbor-napi"
+name = "browze-napi"
 version = "0.1.0"
 dependencies = [
- "browserharbor",
+ "browze",
  "napi",
  "napi-build",
  "napi-derive",
@@ -205,11 +205,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "browserharbor-py"
+name = "browze-py"
 version = "0.1.0"
 dependencies = [
- "browserharbor",
- "browserharbor-cli",
+ "browze",
+ "browze-cli",
  "chrono",
  "pyo3",
  "pyo3-async-runtimes",

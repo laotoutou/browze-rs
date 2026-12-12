@@ -1,4 +1,4 @@
-# `browserharbor`
+# `browze`
 
 One async API for browser sessions on hosted providers (**Steel**, **Browserbase**, **Kernel**)
 and a **local Chromium**, for agents. Native bindings for **Python** (`pyo3`, async-only) and
@@ -9,13 +9,13 @@ live-view URL, keep it alive, list it, close it, reuse persistent profiles, and 
 provider can do. Automation stays with Playwright, Puppeteer or chromiumoxide, which connect to
 the CDP URL.
 
-> Working name. See [PLAN.md](PLAN.md) for the roadmap and [SPEC.md](SPEC.md) for the API and
+> See [PLAN.md](PLAN.md) for the roadmap and [SPEC.md](SPEC.md) for the API and
 > each provider's field mapping.
 
 ## Highlights
 
-- **One shared core** for Rust (`browserharbor`), Python and TypeScript (`browserharbor-rs`) and
-  the CLI / MCP server (`browserharbor-cli`).
+- **One shared core** for Rust (`browze`), Python and TypeScript (`browze-rs`) and
+  the CLI / MCP server (`browze-cli`).
 - **Thin `reqwest` (`rustls`) + `serde` clients**, no vendor SDKs; each provider behind its own
   Cargo feature.
 - **Options are never dropped silently.** An option a provider cannot honour fails with
@@ -34,24 +34,24 @@ the CDP URL.
 
 ## Installation
 
-- **Python** (CPython >= 3.14, prebuilt `abi3` wheels): `uv add browserharbor-rs`. Installs one
-  command: `browserharbor`.
-- **TypeScript / Bun / Node**: `bun add browserharbor-rs` (or `npm install browserharbor-rs`).
-- **CLI & MCP server**: a binary from GitHub Releases, or `cargo install browserharbor-cli`.
+- **Python** (CPython >= 3.14, prebuilt `abi3` wheels): `uv add browze-rs`. Installs one
+  command: `browze`.
+- **TypeScript / Bun / Node**: `bun add browze-rs` (or `npm install browze-rs`).
+- **CLI & MCP server**: a binary from GitHub Releases, or `cargo install browze-cli`.
 - **Rust**:
   ```toml
   [dependencies]
-  browserharbor = "0.1" # features: local, steel, browserbase, kernel (default), schema
+  browze = "0.1" # features: local, steel, browserbase, kernel (default), schema
   ```
 
 ## Workspace layout
 
 | Crate | Purpose |
 |---|---|
-| `crates/browserharbor` | Core async library: models, the `BrowserProvider` trait, providers (`local`, `steel`, `browserbase`, `kernel` features) |
-| `crates/browserharbor-cli` | `browserharbor` CLI (`--json`) + stdio MCP server (`browserharbor mcp`, `rmcp`) |
-| `crates/browserharbor-py` | Async-only PyO3 bindings (`browserharbor_rs` + `.pyi` stubs) |
-| `crates/browserharbor-napi` | `napi-rs` bindings for Bun / Node with generated `index.d.ts` |
+| `crates/browze` | Core async library: models, the `BrowserProvider` trait, providers (`local`, `steel`, `browserbase`, `kernel` features) |
+| `crates/browze-cli` | `browze` CLI (`--json`) + stdio MCP server (`browze mcp`, `rmcp`) |
+| `crates/browze-py` | Async-only PyO3 bindings (`browze_rs` + `.pyi` stubs) |
+| `crates/browze-napi` | `napi-rs` bindings for Bun / Node with generated `index.d.ts` |
 
 ## Quickstart: hand the CDP URL to your automation library
 
@@ -60,12 +60,12 @@ the CDP URL.
 ```python
 import asyncio
 
-import browserharbor_rs as bh
+import browze_rs as bz
 from playwright.async_api import async_playwright
 
 
 async def main() -> None:
-    browsers = bh.open("steel")  # or "browserbase", "kernel", "local", or bh.open_auto()
+    browsers = bz.open("steel")  # or "browserbase", "kernel", "local", or bz.open_auto()
     async with browsers.launch(max_duration=300, viewport=(1280, 720)) as session:
         async with async_playwright() as pw:
             browser = await pw.chromium.connect_over_cdp(session.cdp_url)
@@ -81,7 +81,7 @@ asyncio.run(main())
 ### TypeScript + Playwright (Bun / Node)
 
 ```ts
-import { open } from "browserharbor-rs";
+import { open } from "browze-rs";
 import { chromium } from "playwright";
 
 const browsers = open("kernel");
@@ -97,7 +97,7 @@ const browsers = open("kernel");
 ### Rust + chromiumoxide
 
 ```rust
-use browserharbor::{Browsers, ClientOptions, ProviderKind, SessionOptions, Viewport};
+use browze::{Browsers, ClientOptions, ProviderKind, SessionOptions, Viewport};
 use chromiumoxide::Browser;
 use futures::StreamExt;
 
@@ -123,19 +123,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ### CLI & MCP server
 
 ```bash
-browserharbor providers                      # compiled in / configured
-browserharbor -p steel capabilities
-browserharbor -p steel session new --max-duration 600 --viewport 1280x720 --label job=crawl
-browserharbor -p local session new           # holds the local browser until Ctrl-C
-browserharbor -p kernel session new --wait   # closes it on Ctrl-C / SIGTERM
-browserharbor -p steel session list [--all] [--label k=v] [--reveal]
-browserharbor -p steel session live-view <id> [--read-only]
-browserharbor -p steel session close <id>
-browserharbor -p steel session close-all     # this client's sessions (label browserharbor=default)
-browserharbor -p steel session close-all --all --dry-run   # every active session of the account
-browserharbor -p kernel profile ensure work
-browserharbor -p steel mcp                   # stdio MCP server
-browserharbor completions zsh > _browserharbor
+browze providers                      # compiled in / configured
+browze -p steel capabilities
+browze -p steel session new --max-duration 600 --viewport 1280x720 --label job=crawl
+browze -p local session new           # holds the local browser until Ctrl-C
+browze -p kernel session new --wait   # closes it on Ctrl-C / SIGTERM
+browze -p steel session list [--all] [--label k=v] [--reveal]
+browze -p steel session live-view <id> [--read-only]
+browze -p steel session close <id>
+browze -p steel session close-all     # this client's sessions (label browze=default)
+browze -p steel session close-all --all --dry-run   # every active session of the account
+browze -p kernel profile ensure work
+browze -p steel mcp                   # stdio MCP server
+browze completions zsh > _browze
 ```
 
 `--json` prints JSON; `session new` always prints the CDP URL (that is its purpose), `get` and
@@ -181,11 +181,11 @@ cargo test --workspace --all-features          # needs Chrome for the local test
 
 # Self-hosted Steel integration test
 docker run -d --rm -p 3000:3000 -p 9223:9223 ghcr.io/steel-dev/steel-browser
-STEEL_SELF_HOSTED_URL=http://localhost:3000 cargo test -p browserharbor --test steel_self_hosted
+STEEL_SELF_HOSTED_URL=http://localhost:3000 cargo test -p browze --test steel_self_hosted
 
 # Python bindings
-cd crates/browserharbor-py && uv sync && uv run pytest -q
+cd crates/browze-py && uv sync && uv run pytest -q
 
 # TypeScript / Bun bindings
-cd crates/browserharbor-napi && bun install && bun run build && bun run typecheck && bun test
+cd crates/browze-napi && bun install && bun run build && bun run typecheck && bun test
 ```

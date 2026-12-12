@@ -1,4 +1,4 @@
-# `browserharbor`: Implementation Plan
+# `browze`: Implementation Plan
 
 Phased milestones (see [SPEC.md](SPEC.md)). The provider survey and the order below come from the
 research report of 2026-12-12 (`~/dev/oss/reviews/2026-12-12-browser-providers.md`, not in this
@@ -15,7 +15,7 @@ repo). Each phase ends green on:
 
 - [x] git repo, MIT `LICENSE`, `.gitignore`, `AGENTS.md` with the `## Specs` table.
 - [x] Root `Cargo.toml` (`edition = "2024"`, `resolver = "3"`, `rust-version = "1.95"`), members
-      `browserharbor`, `browserharbor-cli`, `browserharbor-py`, `browserharbor-napi`.
+      `browze`, `browze-cli`, `browze-py`, `browze-napi`.
 - [x] CI (fmt, clippy, tests, feature matrix, local browser, self-hosted Steel, bindings), release
       workflows (crates.io, PyPI, npm, CLI binaries; copied from githarbor-rs) and the weekly
       spec drift check.
@@ -53,7 +53,7 @@ repo). Each phase ends green on:
 - [x] CLI (`session new/get/list/close/close-all/live-view`, `profile …`, `providers`,
       `capabilities`, `completions`) and stdio MCP server (closes its sessions on exit).
 - [x] Python bindings (`async with`, `ResourceWarning` on leaks, typed stubs, only the
-      `browserharbor` command) and TypeScript bindings (`await using`, typed objects).
+      `browze` command) and TypeScript bindings (`await using`, typed objects).
 - [ ] Windows: kill the local browser on hard process exit too (Job object with
       `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`). Today it is stopped on close, drop and normal exit
       only; nothing is tested on Windows yet.
@@ -61,16 +61,16 @@ repo). Each phase ends green on:
       against a real binary yet.
 - [ ] Opt-in live smoke tests per hosted provider (`#[ignore]`, env keys, free tiers), once the
       owner decides which accounts to use.
-- [ ] Publish (after the owner picks the final name): crates.io `browserharbor` +
-      `browserharbor-cli`, PyPI / npm `browserharbor-rs`.
+- [ ] Publish (after the owner picks the final name): crates.io `browze` +
+      `browze-cli`, PyPI / npm `browze-rs`.
 
 **Exit:** all of the above green locally; CI unverified until the repo exists on GitHub.
 
 ---
 
-## Phase 2: `browserharbor-server`, a session broker
+## Phase 2: `browze-server`, a session broker
 
-A new crate `crates/browserharbor-server`, modelled on `docler-rs/crates/docler-server` (axum),
+A new crate `crates/browze-server`, modelled on `docler-rs/crates/docler-server` (axum),
 that holds the provider keys and hands sessions to clients that must not see the keys (agents in
 sandboxes, CI jobs, other machines).
 
@@ -83,7 +83,7 @@ sandboxes, CI jobs, other machines).
 - **Budgets**: per token: max concurrent sessions, max lifetime per session (clamped into
   `max_duration` / `idle_timeout`), max session-minutes per day; refused with 429 before
   `launch`.
-- **Leases and the reaper**: every session gets a lease label (`browserharbor-lease=<id>`) and the
+- **Leases and the reaper**: every session gets a lease label (`browze-lease=<id>`) and the
   server's client label; a background task lists the server's sessions every N seconds and closes
   expired leases and orphans (sessions with the server's label but no lease, e.g. after a
   restart). On shutdown it closes every leased session unless configured to keep them.

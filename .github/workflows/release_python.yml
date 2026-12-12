@@ -1,6 +1,6 @@
 name: Release Python package
 
-# Builds abi3 wheels (one per platform, CPython >= 3.14) for `browserharbor-rs` (crates/browserharbor-py)
+# Builds abi3 wheels (one per platform, CPython >= 3.14) for `browze-rs` (crates/browze-py)
 # and publishes them to PyPI with Trusted Publishing on a GitHub release. A manual run builds and
 # tests the wheels without publishing.
 
@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 env:
-  PACKAGE_DIR: crates/browserharbor-py
+  PACKAGE_DIR: crates/browze-py
 
 jobs:
   linux:

@@ -2,10 +2,13 @@
 
 ## Unreleased (0.1.0)
 
+- Renamed from the working name `browserharbor` to `browze` before the first release: crates
+  `browze` / `browze-cli`, the `browze` command, `browze-rs` on PyPI and npm (`browze_rs` in
+  Python), repository `phil65/browze-rs`.
 - Core: `Browsers` / `SessionGuard` / `BrowserProvider` with the `local` (Chromium, Lightpanda),
   `steel` (cloud and self-hosted), `browserbase` and `kernel` providers; session options validated
   against static capabilities before any request; redacted CDP / live-view URLs; labels, `reap`,
   `close_all`; profiles.
-- CLI and stdio MCP server (`browserharbor`).
-- Python bindings (`browserharbor-rs` on PyPI, `async with`) and TypeScript / Bun / Node bindings
-  (`browserharbor-rs` on npm, `await using`).
+- CLI and stdio MCP server (`browze`).
+- Python bindings (`browze-rs` on PyPI, `async with`) and TypeScript / Bun / Node bindings
+  (`browze-rs` on npm, `await using`).

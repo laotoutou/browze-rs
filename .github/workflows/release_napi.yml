@@ -1,6 +1,6 @@
 name: Release npm package
 
-# Builds prebuilt N-API binaries for `browserharbor-rs` (crates/browserharbor-napi) across Linux, macOS,
+# Builds prebuilt N-API binaries for `browze-rs` (crates/browze-napi) across Linux, macOS,
 # and Windows, tests native targets under Bun, and publishes platform + root packages to npm on a
 # GitHub release using OIDC Trusted Publishing (with provenance, no token secrets).
 
@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 env:
-  PACKAGE_DIR: crates/browserharbor-napi
+  PACKAGE_DIR: crates/browze-napi
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -133,5 +133,5 @@ jobs:
               (cd "${dir}" && npm publish --access public --provenance)
             fi
           done
-          echo "Publishing root package browserharbor-rs..."
+          echo "Publishing root package browze-rs..."
           npm publish --access public --provenance --ignore-scripts

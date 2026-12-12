@@ -2,7 +2,7 @@ name: Provider specs
 
 # Weekly update check of the provider API specs (the Specs table in AGENTS.md): re-download each
 # spec, trim it to the operations the crate uses and fail when it differs from the vendored copy
-# in crates/browserharbor/tests/fixtures/specs/. A failure means: read the diff, update the
+# in crates/browze/tests/fixtures/specs/. A failure means: read the diff, update the
 # provider code and the pinned row, commit the new trimmed spec.
 
 on:
@@ -22,7 +22,7 @@ jobs:
       - name: Re-download and trim
         run: |
           set -euo pipefail
-          FIX=crates/browserharbor/tests/fixtures/specs
+          FIX=crates/browze/tests/fixtures/specs
           ops() { python3 -I -c "import json,sys; print('\n'.join(json.load(open(sys.argv[1]))['x-trimmed-operations']))" "$1"; }
           mkdir -p /tmp/specs
           curl -sSfL https://raw.githubusercontent.com/steel-dev/sdk/main/openapi.json -o /tmp/specs/steel-full.json
@@ -34,7 +34,7 @@ jobs:
           done
       - name: Compare with the vendored specs
         run: |
-          FIX=crates/browserharbor/tests/fixtures/specs
+          FIX=crates/browze/tests/fixtures/specs
           status=0
           for p in steel kernel browserbase; do
             # The source hash changes with any upstream edit; compare the trimmed content only.

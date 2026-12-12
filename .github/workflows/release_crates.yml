@@ -1,6 +1,6 @@
 name: Release crates.io packages
 
-# Verifies packaging for `browserharbor` and publishes `browserharbor` + `browserharbor-cli` to crates.io on a
+# Verifies packaging for `browze` and publishes `browze` + `browze-cli` to crates.io on a
 # GitHub release using OIDC Trusted Publishing (`rust-lang/crates-io-auth-action`).
 
 on:
@@ -30,8 +30,8 @@ jobs:
         with:
           key: crates-publish
 
-      - name: Verify browserharbor crate packages cleanly
-        run: cargo package --locked -p browserharbor
+      - name: Verify browze crate packages cleanly
+        run: cargo package --locked -p browze
 
       - name: Authenticate with crates.io (OIDC)
         if: github.event_name == 'release'
@@ -43,7 +43,7 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
         run: |
-          cargo publish --locked -p browserharbor
+          cargo publish --locked -p browze
           # Brief pause for sparse index propagation before publishing the dependent CLI crate.
           sleep 10
-          cargo publish --locked -p browserharbor-cli
+          cargo publish --locked -p browze-cli

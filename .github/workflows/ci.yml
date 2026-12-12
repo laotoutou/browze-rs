@@ -46,7 +46,7 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo clippy -p browserharbor --all-targets ${{ matrix.features }} -- -D warnings
+      - run: cargo clippy -p browze --all-targets ${{ matrix.features }} -- -D warnings
 
   local-browser:
     # Real launches of the local provider (launch, CDP connect, close, no process left, browser
@@ -61,8 +61,8 @@ jobs:
         run: |
           echo "CHROME_PATH=/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" >> "$GITHUB_ENV"
           "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version
-      - run: cargo test -p browserharbor --test local_chromium
-      - run: cargo test -p browserharbor-cli --test cli
+      - run: cargo test -p browze --test local_chromium
+      - run: cargo test -p browze-cli --test cli
 
   steel-self-hosted:
     # The open-source steel-browser serves the same session API as Steel cloud, no account needed.
@@ -87,7 +87,7 @@ jobs:
             sleep 2
           done
           echo "steel-browser did not become healthy" && exit 1
-      - run: cargo test -p browserharbor --test steel_self_hosted -- --nocapture
+      - run: cargo test -p browze --test steel_self_hosted -- --nocapture
 
   python-bindings:
     name: Python bindings
@@ -100,7 +100,7 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cd crates/browserharbor-py && uv sync && uv run pytest -q
+      - run: cd crates/browze-py && uv sync && uv run pytest -q
 
   napi-bindings:
     name: TypeScript / Bun bindings
@@ -110,4 +110,4 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cd crates/browserharbor-napi && bun install && bun run build && bun run typecheck && bun test
+      - run: cd crates/browze-napi && bun install && bun run build && bun run typecheck && bun test

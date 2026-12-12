@@ -1,6 +1,6 @@
-# `browserharbor`: Technical Specification
+# `browze`: Technical Specification
 
-> **Status:** v0.1 (2026-12-12), working name.
+> **Status:** v0.1 (2026-12-12).
 > **What it is:** one async Rust API for browser *session management* on hosted providers and a
 > local Chromium, with Python and TypeScript bindings and a CLI / MCP server.
 > **What it is not:** a browser-automation library. Playwright, Puppeteer or chromiumoxide connect
@@ -34,12 +34,12 @@ Rust edition 2024, MSRV 1.95, `reqwest 0.13` (`rustls`, `json`, `query`), `tokio
 ## 3. Workspace layout and features
 
 ```text
-browserharbor/
+browze/
 ├── crates/
-│   ├── browserharbor/        # core: model, provider trait, Browsers/SessionGuard, http, providers/
-│   ├── browserharbor-cli/    # `browserharbor` binary: CLI + MCP server
-│   ├── browserharbor-py/     # PyO3 package `browserharbor_rs` (dist `browserharbor-rs`)
-│   └── browserharbor-napi/   # napi-rs package `browserharbor-rs`
+│   ├── browze/        # core: model, provider trait, Browsers/SessionGuard, http, providers/
+│   ├── browze-cli/    # `browze` binary: CLI + MCP server
+│   ├── browze-py/     # PyO3 package `browze_rs` (dist `browze-rs`)
+│   └── browze-napi/   # napi-rs package `browze-rs`
 └── scripts/                  # spec trimming / Browserbase spec rebuild
 ```
 
@@ -170,12 +170,12 @@ impl SessionGuard {
 - **Default lifetime**: `max_duration` unset → `DEFAULT_MAX_DURATION` (5 min) where the provider
   has a hard maximum (Steel, Browserbase). Kernel keeps its own 60 s inactivity default; local has
   no default (the browser lives with its owner).
-- **Labels**: `Browsers` adds `browserharbor=<client_id>` (default `default`) unless the key is
+- **Labels**: `Browsers` adds `browze=<client_id>` (default `default`) unless the key is
   set. `reap(None)` closes the active sessions carrying it; list filters run server-side where
   possible and always client-side too.
 - **Never turned on implicitly**: stealth, captcha solving (Browserbase's server default is on, so
   `solveCaptchas: false` is always sent).
-- **HTTP**: `User-Agent: browserharbor/<version>`, 30 s timeout, only `GET` retried (429 / 502 /
+- **HTTP**: `User-Agent: browze/<version>`, 30 s timeout, only `GET` retried (429 / 502 /
   503 / 504, `Retry-After` capped at 5 s). 401 → `Auth`, 402 / 403 → `Plan`, 404 → `NotFound`,
   429 → `RateLimited { retry_after }`, else `Api { status, message }`.
 - **Keys**: explicit `api_key`, else the provider's environment variable, but only when no custom
@@ -255,23 +255,23 @@ the watchdog (PLAN.md).
 
 ## 7. Bindings, CLI and MCP
 
-- **Python** (`browserharbor_rs`): `open(provider, *, api_key, base_url, project_id, http_timeout,
+- **Python** (`browze_rs`): `open(provider, *, api_key, base_url, project_id, http_timeout,
   client_id, chrome, engine, no_sandbox, profiles_dir, browser_args, launch_timeout)`,
   `open_auto(...)`; `Browsers.launch(**options)` returns a `Launch` usable as `async with` or
   awaitable; `Session` (`cdp_url`, `live_view_url`, `status`, …, `close()`, `detach()`,
   `live_view()`, `to_dict(reveal=)`, `async with`); a garbage-collected open session emits a
-  `ResourceWarning` and is closed. Exceptions: `BrowserHarborError` and subclasses (`UnsupportedError`,
+  `ResourceWarning` and is closed. Exceptions: `BrowzeError` and subclasses (`UnsupportedError`,
   `InvalidOptionError`, `ConfigError`, `AuthError`, `PlanError`, `RateLimitError`,
-  `NotFoundError`, `ApiError`, `LaunchError`). Installs only the `browserharbor` command (the CLI compiled in).
-- **TypeScript** (`browserharbor-rs`): `open(provider, options)`, `openAuto`, `Browsers.launch`
+  `NotFoundError`, `ApiError`, `LaunchError`). Installs only the `browze` command (the CLI compiled in).
+- **TypeScript** (`browze-rs`): `open(provider, options)`, `openAuto`, `Browsers.launch`
   → `Session` with `[Symbol.asyncDispose]` (`await using`); errors carry `[kind]` and a status code;
   `JSON.stringify(session)` redacts, `toObject(true)` reveals.
-- **CLI** (`browserharbor`): `providers`, `capabilities`, `session new | get | list | close |
+- **CLI** (`browze`): `providers`, `capabilities`, `session new | get | list | close |
   close-all | live-view`, `profile list | get | create | ensure | delete`, `mcp`, `completions`;
   `--json`. `session new` holds a local browser (or, with `--wait`, any session) until Ctrl-C /
   SIGTERM; `close-all` defaults to this client's label, `--all` for the whole account,
   `--dry-run`.
-- **MCP** (`browserharbor mcp`, stdio): `capabilities`, `create_session` (returns the URLs;
+- **MCP** (`browze mcp`, stdio): `capabilities`, `create_session` (returns the URLs;
   `keep` to survive the server), `get_session` / `list_sessions` (redacted unless `reveal`),
   `close_session`, `close_all_sessions`, `live_view_url`, `list_profiles`, `ensure_profile`. The
   server closes the sessions it created when stdin closes or on SIGINT / SIGTERM.

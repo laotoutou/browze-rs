@@ -1,9 +1,9 @@
 [workspace]
 members = [
-    "crates/browserharbor",
-    "crates/browserharbor-cli",
-    "crates/browserharbor-py",
-    "crates/browserharbor-napi",
+    "crates/browze",
+    "crates/browze-cli",
+    "crates/browze-py",
+    "crates/browze-napi",
 ]
 resolver = "3"
 
@@ -13,12 +13,12 @@ edition = "2024"
 rust-version = "1.95"
 license = "MIT"
 authors = ["Philipp Temminghoff <philipptemminghoff@googlemail.com>"]
-repository = "https://github.com/phil65/browserharbor"
+repository = "https://github.com/phil65/browze-rs"
 
 [workspace.dependencies]
 # The crates of this workspace: the only place where the core crate's name and path appear.
-browserharbor = { version = "0.1.0", path = "crates/browserharbor" }
-browserharbor-cli = { version = "0.1.0", path = "crates/browserharbor-cli" }
+browze = { version = "0.1.0", path = "crates/browze" }
+browze-cli = { version = "0.1.0", path = "crates/browze-cli" }
 
 async-trait = "0.1"
 chrono = { version = "0.4", features = ["serde"] }
