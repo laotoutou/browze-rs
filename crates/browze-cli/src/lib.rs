@@ -309,27 +309,75 @@ fn report_error(err: &Error, json: bool) {
     }
 }
 
-/// Ctrl-C, or SIGTERM on Unix.
-pub async fn shutdown_signal() {
-    let ctrl_c = async {
-        if tokio::signal::ctrl_c().await.is_err() {
-            std::future::pending::<()>().await;
-        }
-    };
+/// Ctrl-C, or SIGTERM on Unix, with the handlers installed when it is created.
+///
+/// Create it before the session's CDP URL is printed: a supervisor may send SIGTERM as soon as it
+/// has read the URL, and a signal that arrives before the handler exists takes the default action
+/// (the process dies without closing the session). A signal received early is kept, so
+/// [`ShutdownSignal::recv`] then returns at once. If a handler cannot be installed, that signal
+/// is never reported.
+pub struct ShutdownSignal {
     #[cfg(unix)]
-    let term = async {
-        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
-            Ok(mut s) => {
-                s.recv().await;
+    interrupt: Option<tokio::signal::unix::Signal>,
+    #[cfg(unix)]
+    terminate: Option<tokio::signal::unix::Signal>,
+    #[cfg(windows)]
+    ctrl_c: Option<tokio::signal::windows::CtrlC>,
+}
+
+impl ShutdownSignal {
+    /// Install the handlers. Must be called inside the tokio runtime.
+    pub fn new() -> Self {
+        #[cfg(unix)]
+        {
+            use tokio::signal::unix::{SignalKind, signal};
+            Self {
+                interrupt: signal(SignalKind::interrupt()).ok(),
+                terminate: signal(SignalKind::terminate()).ok(),
             }
-            Err(_) => std::future::pending::<()>().await,
         }
-    };
-    #[cfg(not(unix))]
-    let term = std::future::pending::<()>();
-    tokio::select! {
-        () = ctrl_c => {},
-        () = term => {},
+        #[cfg(windows)]
+        {
+            Self {
+                ctrl_c: tokio::signal::windows::ctrl_c().ok(),
+            }
+        }
+    }
+
+    /// Wait for the first shutdown signal.
+    pub async fn recv(&mut self) {
+        #[cfg(unix)]
+        {
+            let interrupt = async {
+                match self.interrupt.as_mut() {
+                    Some(s) => drop(s.recv().await),
+                    None => std::future::pending().await,
+                }
+            };
+            let terminate = async {
+                match self.terminate.as_mut() {
+                    Some(s) => drop(s.recv().await),
+                    None => std::future::pending().await,
+                }
+            };
+            tokio::select! {
+                () = interrupt => {},
+                () = terminate => {},
+            }
+        }
+        #[cfg(windows)]
+        {
+            match self.ctrl_c.as_mut() {
+                Some(s) => drop(s.recv().await),
+                None => std::future::pending().await,
+            }
+        }
+    }
+}
+
+impl Default for ShutdownSignal {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -525,11 +573,14 @@ async fn run_session(global: &GlobalArgs, cmd: SessionCommand) -> Result<(), Err
     match cmd {
         SessionCommand::New { options, wait } => {
             let opts = options.to_options()?;
+            let local = browsers.kind() == ProviderKind::Local;
+            // Before the launch: a signal during the launch or right after the URL is printed
+            // then closes the session instead of killing the process.
+            let shutdown = (wait || local).then(ShutdownSignal::new);
             let guard = browsers.launch(&opts).await?;
             print_session(guard.session(), true, json);
-            let local = browsers.kind() == ProviderKind::Local;
-            if wait || local {
-                hold_until_signal(guard, local, json).await
+            if let Some(shutdown) = shutdown {
+                hold_until_signal(guard, shutdown, local, json).await
             } else {
                 guard.detach();
                 if !json {
@@ -627,7 +678,12 @@ async fn run_session(global: &GlobalArgs, cmd: SessionCommand) -> Result<(), Err
     }
 }
 
-async fn hold_until_signal(guard: SessionGuard, local: bool, json: bool) -> Result<(), Error> {
+async fn hold_until_signal(
+    guard: SessionGuard,
+    mut shutdown: ShutdownSignal,
+    local: bool,
+    json: bool,
+) -> Result<(), Error> {
     if !json {
         let what = if local {
             "the local browser runs"
@@ -636,7 +692,7 @@ async fn hold_until_signal(guard: SessionGuard, local: bool, json: bool) -> Resu
         };
         eprintln!("{what} until Ctrl-C (or SIGTERM); then the session is closed");
     }
-    shutdown_signal().await;
+    shutdown.recv().await;
     guard.close().await?;
     if !json {
         eprintln!("closed {}", guard.id);

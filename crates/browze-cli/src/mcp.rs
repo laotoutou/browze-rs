@@ -307,12 +307,13 @@ impl ServerHandler for BrowzeMcp {
 pub async fn serve_stdio(
     browsers: Browsers,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let mut shutdown = crate::ShutdownSignal::new();
     let handler = BrowzeMcp::new(browsers);
     let cleanup = handler.clone();
     let service = handler.serve(rmcp::transport::stdio()).await?;
     let result: Result<(), Box<dyn std::error::Error + Send + Sync>> = tokio::select! {
         r = service.waiting() => r.map(|_| ()).map_err(Into::into),
-        () = crate::shutdown_signal() => Ok(()),
+        () = shutdown.recv() => Ok(()),
     };
     let closed = cleanup.close_owned().await;
     if !closed.is_empty() {
