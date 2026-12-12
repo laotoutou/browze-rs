@@ -18,8 +18,11 @@ use crate::model::{
 };
 use crate::provider::BrowserProvider;
 
-/// Key of the label every session created through [`Browsers`] carries (the crate name).
-pub const LABEL_KEY: &str = env!("CARGO_PKG_NAME");
+/// The project name (the core crate's name); also the CLI's command name.
+pub const NAME: &str = env!("CARGO_PKG_NAME");
+
+/// Key of the label every session created through [`Browsers`] carries (the project name).
+pub const LABEL_KEY: &str = NAME;
 
 /// Default value of the [`LABEL_KEY`] label when [`ClientOptions::client_id`] is not set.
 pub const DEFAULT_CLIENT_ID: &str = "default";

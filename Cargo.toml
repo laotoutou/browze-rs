@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/browserharbor",
+    "crates/browserharbor-cli",
 ]
 resolver = "3"
 

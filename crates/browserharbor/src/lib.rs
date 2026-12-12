@@ -24,8 +24,8 @@ pub mod provider;
 pub mod providers;
 
 pub use browsers::{
-    AUTO_ENV_VARS, Browsers, DEFAULT_CLIENT_ID, DEFAULT_MAX_DURATION, LABEL_KEY, SessionGuard,
-    open, open_auto,
+    AUTO_ENV_VARS, Browsers, DEFAULT_CLIENT_ID, DEFAULT_MAX_DURATION, LABEL_KEY, NAME,
+    SessionGuard, open, open_auto,
 };
 pub use error::{Error, Result};
 pub use model::*;
