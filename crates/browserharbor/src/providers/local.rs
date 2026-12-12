@@ -1,0 +1,902 @@
+//! The local provider: starts a Chromium-family browser with `--remote-debugging-port=0` (or
+//! `lightpanda serve`) on this machine.
+//!
+//! The browser never outlives its owner:
+//! - closing or dropping the [`SessionGuard`](crate::SessionGuard) stops it (SIGTERM, then
+//!   SIGKILL to its process group);
+//! - dropping the provider (the last [`Browsers`](crate::Browsers) clone) stops all its browsers;
+//! - on Unix a tiny `sh` watchdog per browser waits on a pipe from this process and kills the
+//!   browser's process group when the pipe closes, i.e. when this process exits for any reason
+//!   (including SIGKILL and Python / Node interpreter exit).
+//!
+//! On Windows the watchdog is missing (see PLAN.md): the browser is stopped on close, drop and
+//! normal exit only.
+
+use std::collections::HashMap;
+use std::fs;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+
+use async_trait::async_trait;
+use chrono::Utc;
+use secrecy::SecretString;
+use tempfile::TempDir;
+
+use crate::error::{Error, Result};
+use crate::model::{
+    Capabilities, ClientOptions, ListFilter, LiveViewSupport, LocalEngine, LocalOptions, Profile,
+    ProfileRef, ProviderKind, Proxy, Session, SessionOptions, SessionStatus,
+};
+use crate::provider::{BrowserProvider, validate_common};
+
+/// Environment variable naming the browser executable.
+pub const CHROME_PATH_ENV: &str = "CHROME_PATH";
+const DEFAULT_LAUNCH_TIMEOUT: Duration = Duration::from_secs(20);
+const GRACEFUL_STOP: Duration = Duration::from_secs(3);
+const DROP_STOP: Duration = Duration::from_millis(1000);
+
+pub static CHROMIUM_CAPABILITIES: Capabilities = Capabilities {
+    live_view: LiveViewSupport::None,
+    recording: None,
+    regions: &[],
+    list_sessions: true,
+    labels: true,
+    label_filter: false,
+    max_duration: true,
+    idle_timeout: false,
+    extend: false,
+    keep_alive_flag: false,
+    profiles: true,
+    profile_by_name: true,
+    profile_create: true,
+    profile_list: true,
+    profile_from_session: false,
+    managed_proxy_geo: false,
+    custom_proxy: true,
+    stealth: false,
+    captcha_solving: false,
+    headless_choice: true,
+    viewport: true,
+    extensions: false,
+    start_url: true,
+};
+
+pub static LIGHTPANDA_CAPABILITIES: Capabilities = Capabilities {
+    profiles: false,
+    profile_by_name: false,
+    profile_create: false,
+    profile_list: false,
+    custom_proxy: false,
+    headless_choice: false,
+    viewport: false,
+    start_url: false,
+    ..CHROMIUM_CAPABILITIES
+};
+
+const CHROMIUM_NAMES: &[&str] = &[
+    "google-chrome-stable",
+    "google-chrome",
+    "chromium",
+    "chromium-browser",
+    "chrome",
+    "microsoft-edge-stable",
+    "microsoft-edge",
+    "brave-browser",
+];
+
+/// Find the browser executable: `opts.binary`, then `$CHROME_PATH`, then well-known names on
+/// `PATH` and install locations (`lightpanda` on `PATH` for the Lightpanda engine).
+pub fn find_binary(opts: &LocalOptions) -> Result<PathBuf> {
+    if let Some(binary) = &opts.binary {
+        if binary.components().count() == 1
+            && let Some(found) = which(&binary.to_string_lossy())
+        {
+            return Ok(found);
+        }
+        if binary.is_file() {
+            return Ok(binary.clone());
+        }
+        return Err(Error::Launch(format!(
+            "browser binary not found: {}",
+            binary.display()
+        )));
+    }
+    match opts.engine {
+        LocalEngine::Lightpanda => {
+            which("lightpanda").ok_or_else(|| Error::Launch("lightpanda not found on PATH".into()))
+        }
+        LocalEngine::Chromium => {
+            if let Some(path) = std::env::var_os(CHROME_PATH_ENV).map(PathBuf::from)
+                && path.is_file()
+            {
+                return Ok(path);
+            }
+            CHROMIUM_NAMES
+                .iter()
+                .find_map(|name| which(name))
+                .or_else(|| install_locations().into_iter().find(|p| p.is_file()))
+                .ok_or_else(|| {
+                    Error::Launch(format!(
+                        "no Chrome/Chromium found: install one, or set {CHROME_PATH_ENV} or the binary option"
+                    ))
+                })
+        }
+    }
+}
+
+fn which(name: &str) -> Option<PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    std::env::split_paths(&path).find_map(|dir| {
+        let candidate = dir.join(name);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+        if cfg!(windows) {
+            let exe = dir.join(format!("{name}.exe"));
+            if exe.is_file() {
+                return Some(exe);
+            }
+        }
+        None
+    })
+}
+
+fn install_locations() -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    if cfg!(target_os = "macos") {
+        for app in [
+            "Google Chrome.app/Contents/MacOS/Google Chrome",
+            "Chromium.app/Contents/MacOS/Chromium",
+            "Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+            "Brave Browser.app/Contents/MacOS/Brave Browser",
+        ] {
+            out.push(Path::new("/Applications").join(app));
+        }
+    }
+    if cfg!(windows) {
+        for var in ["ProgramFiles", "ProgramFiles(x86)", "LocalAppData"] {
+            if let Some(base) = std::env::var_os(var).map(PathBuf::from) {
+                out.push(base.join(r"Google\Chrome\Application\chrome.exe"));
+                out.push(base.join(r"Microsoft\Edge\Application\msedge.exe"));
+                out.push(base.join(r"Chromium\Application\chrome.exe"));
+            }
+        }
+    }
+    out
+}
+
+/// Default directory of named profiles: `<data dir>/<crate name>/profiles`.
+pub fn default_profiles_dir() -> PathBuf {
+    let env = |k: &str| std::env::var_os(k).map(PathBuf::from);
+    let data = if cfg!(windows) {
+        env("LOCALAPPDATA")
+    } else if cfg!(target_os = "macos") {
+        env("HOME").map(|h| h.join("Library/Application Support"))
+    } else {
+        env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share")))
+    };
+    data.unwrap_or_else(std::env::temp_dir)
+        .join(env!("CARGO_PKG_NAME"))
+        .join("profiles")
+}
+
+fn check_profile_name(name: &str) -> Result<()> {
+    let ok = !name.is_empty()
+        && name.len() <= 128
+        && name != "."
+        && name != ".."
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+    if ok {
+        Ok(())
+    } else {
+        Err(Error::invalid(
+            "profile name",
+            format!("'{name}' (use letters, digits, '-', '_' and '.')"),
+        ))
+    }
+}
+
+/// One running browser process.
+struct LocalBrowser {
+    child: Child,
+    /// Write end of the watchdog's pipe (Unix): closing it makes the watchdog kill the browser.
+    watchdog: Option<(Child, ChildStdin)>,
+    session: Session,
+    /// Profile directory in use (named profiles only), to refuse a second session on it.
+    profile_dir: Option<PathBuf>,
+    /// Run directory (stderr log, ephemeral user-data-dir); removed after the process is gone.
+    _run_dir: TempDir,
+}
+
+impl LocalBrowser {
+    fn is_running(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
+    }
+
+    fn signal(&mut self, sig: Signal) {
+        #[cfg(unix)]
+        {
+            let pgid = self.child.id() as libc::pid_t;
+            let raw = match sig {
+                Signal::Term => libc::SIGTERM,
+                Signal::Kill => libc::SIGKILL,
+            };
+            // SAFETY: plain kill(2) on the browser's own process group (created with
+            // process_group(0), so pgid == pid of the browser).
+            unsafe {
+                libc::kill(-pgid, raw);
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = sig;
+            let _ = self.child.kill();
+        }
+    }
+
+    fn stop_watchdog(&mut self) {
+        if let Some((mut child, stdin)) = self.watchdog.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+            drop(stdin);
+        }
+    }
+
+    /// Synchronous stop: SIGTERM, wait up to `grace`, then SIGKILL. Used from `Drop`.
+    fn stop_blocking(&mut self, grace: Duration) {
+        if self.is_running() {
+            self.signal(Signal::Term);
+            let deadline = Instant::now() + grace;
+            while Instant::now() < deadline && self.is_running() {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+        self.signal(Signal::Kill);
+        let _ = self.child.wait();
+        self.stop_watchdog();
+    }
+
+    /// Asynchronous stop: SIGTERM (lets Chromium write its profile), then SIGKILL.
+    async fn stop(mut self) {
+        if self.is_running() {
+            self.signal(Signal::Term);
+            let deadline = Instant::now() + GRACEFUL_STOP;
+            while Instant::now() < deadline && self.is_running() {
+                tokio::time::sleep(Duration::from_millis(25)).await;
+            }
+        }
+        // Kill whatever is left of the process group, even if the main process exited.
+        self.signal(Signal::Kill);
+        let _ = self.child.wait();
+        self.stop_watchdog();
+    }
+}
+
+impl Drop for LocalBrowser {
+    fn drop(&mut self) {
+        if self.watchdog.is_some() || self.is_running() {
+            self.stop_blocking(DROP_STOP);
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Signal {
+    Term,
+    Kill,
+}
+
+type Registry = Arc<Mutex<HashMap<String, LocalBrowser>>>;
+
+fn lock(registry: &Registry) -> MutexGuard<'_, HashMap<String, LocalBrowser>> {
+    registry
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Local browser provider. Dropping it stops every browser it started.
+pub struct LocalProvider {
+    opts: LocalOptions,
+    profiles_dir: PathBuf,
+    caps: &'static Capabilities,
+    browsers: Registry,
+    counter: AtomicU64,
+}
+
+impl std::fmt::Debug for LocalProvider {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LocalProvider")
+            .field("engine", &self.opts.engine)
+            .field("profiles_dir", &self.profiles_dir)
+            .field("running", &lock(&self.browsers).len())
+            .finish()
+    }
+}
+
+impl LocalProvider {
+    pub fn new(opts: &ClientOptions) -> Result<Self> {
+        let local = opts.local.clone();
+        let caps = match local.engine {
+            LocalEngine::Chromium => &CHROMIUM_CAPABILITIES,
+            LocalEngine::Lightpanda => &LIGHTPANDA_CAPABILITIES,
+        };
+        Ok(Self {
+            profiles_dir: local
+                .profiles_dir
+                .clone()
+                .unwrap_or_else(default_profiles_dir),
+            opts: local,
+            caps,
+            browsers: Arc::new(Mutex::new(HashMap::new())),
+            counter: AtomicU64::new(0),
+        })
+    }
+
+    pub fn profiles_dir(&self) -> &Path {
+        &self.profiles_dir
+    }
+
+    fn profile_path(&self, profile: &ProfileRef) -> Result<PathBuf> {
+        let name = profile.as_str();
+        check_profile_name(name)?;
+        Ok(self.profiles_dir.join(name))
+    }
+
+    /// Command-line arguments for Chromium (without the binary).
+    pub fn chromium_args(
+        &self,
+        opts: &SessionOptions,
+        user_data_dir: &Path,
+    ) -> Result<Vec<String>> {
+        let mut args = vec![
+            "--remote-debugging-port=0".to_string(),
+            format!("--user-data-dir={}", user_data_dir.display()),
+            "--no-first-run".into(),
+            "--no-default-browser-check".into(),
+            "--disable-background-networking".into(),
+            "--password-store=basic".into(),
+            "--use-mock-keychain".into(),
+        ];
+        if opts.headless.unwrap_or(true) {
+            args.push("--headless=new".into());
+        }
+        if let Some(v) = opts.viewport {
+            args.push(format!("--window-size={},{}", v.width, v.height));
+        }
+        if let Some(Proxy::Custom {
+            server,
+            username,
+            password,
+        }) = &opts.proxy
+        {
+            if username.is_some() || password.is_some() {
+                return Err(Error::invalid(
+                    "proxy",
+                    "Chromium's --proxy-server takes no credentials",
+                ));
+            }
+            args.push(format!("--proxy-server={server}"));
+        }
+        if self.opts.no_sandbox {
+            args.push("--no-sandbox".into());
+        }
+        args.extend(self.opts.args.iter().cloned());
+        args.push(
+            opts.start_url
+                .clone()
+                .unwrap_or_else(|| "about:blank".into()),
+        );
+        Ok(args)
+    }
+
+    fn next_id(&self) -> String {
+        let n = self.counter.fetch_add(1, Ordering::SeqCst);
+        format!(
+            "local-{}-{}-{n}",
+            std::process::id(),
+            Utc::now().timestamp_millis()
+        )
+    }
+
+    fn launch_timeout(&self) -> Duration {
+        self.opts.launch_timeout.unwrap_or(DEFAULT_LAUNCH_TIMEOUT)
+    }
+
+    async fn launch(&self, opts: &SessionOptions) -> Result<LocalBrowser> {
+        let binary = find_binary(&self.opts)?;
+        let run_dir = tempfile::Builder::new()
+            .prefix(concat!(env!("CARGO_PKG_NAME"), "-"))
+            .tempdir()?;
+        let stderr_path = run_dir.path().join("stderr.log");
+        let stderr = fs::File::create(&stderr_path)?;
+
+        let (args, user_data_dir, profile_dir, port) = match self.opts.engine {
+            LocalEngine::Chromium => {
+                let (user_data_dir, profile_dir) = self.user_data_dir(opts, run_dir.path())?;
+                let args = self.chromium_args(opts, &user_data_dir)?;
+                (args, Some(user_data_dir), profile_dir, None)
+            }
+            LocalEngine::Lightpanda => {
+                let port = free_port()?;
+                let mut args = vec![
+                    "serve".to_string(),
+                    "--host".into(),
+                    "127.0.0.1".into(),
+                    "--port".into(),
+                    port.to_string(),
+                ];
+                args.extend(self.opts.args.iter().cloned());
+                (args, None, None, Some(port))
+            }
+        };
+
+        let mut cmd = Command::new(&binary);
+        cmd.args(&args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(stderr);
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            // Own process group: a terminal Ctrl-C does not hit it directly, and close() can
+            // signal the browser together with its helper processes.
+            cmd.process_group(0);
+        }
+        let child = cmd
+            .spawn()
+            .map_err(|e| Error::Launch(format!("cannot start {}: {e}", binary.display())))?;
+        let watchdog = spawn_watchdog(child.id(), run_dir.path());
+        let mut session =
+            Session::new(ProviderKind::Local, self.next_id(), SessionStatus::Starting);
+        session.created_at = Some(Utc::now());
+        session.labels = opts.labels.clone();
+        if let Some(profile) = opts.profile.as_ref().and_then(|p| p.profile.as_ref()) {
+            session.profile_id = Some(profile.as_str().to_string());
+        }
+        let mut browser = LocalBrowser {
+            child,
+            watchdog,
+            session,
+            profile_dir,
+            _run_dir: run_dir,
+        };
+
+        let deadline = Instant::now() + self.launch_timeout();
+        let cdp_url = loop {
+            if !browser.is_running() {
+                let tail = read_tail(&stderr_path);
+                return Err(Error::Launch(format!(
+                    "{} exited during startup: {tail}",
+                    binary.display()
+                )));
+            }
+            let found = match (&user_data_dir, port) {
+                (Some(dir), _) => read_devtools_port(dir),
+                (None, Some(port)) => probe_lightpanda(port).await,
+                (None, None) => None,
+            };
+            if let Some(url) = found {
+                break url;
+            }
+            if Instant::now() >= deadline {
+                let tail = read_tail(&stderr_path);
+                return Err(Error::Launch(format!(
+                    "no CDP endpoint after {:?}: {tail}",
+                    self.launch_timeout()
+                )));
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        };
+        browser.session.cdp_url = Some(SecretString::from(cdp_url));
+        browser.session.status = SessionStatus::Running;
+        browser.session.raw = serde_json::json!({
+            "binary": binary.display().to_string(),
+            "pid": browser.child.id(),
+            "engine": self.opts.engine,
+        });
+        Ok(browser)
+    }
+
+    /// The user-data-dir for a session and, for named profiles, the profile directory it locks.
+    fn user_data_dir(
+        &self,
+        opts: &SessionOptions,
+        run_dir: &Path,
+    ) -> Result<(PathBuf, Option<PathBuf>)> {
+        let Some(profile) = opts.profile.as_ref().and_then(|p| p.profile.as_ref()) else {
+            let dir = run_dir.join("user-data");
+            fs::create_dir_all(&dir)?;
+            return Ok((dir, None));
+        };
+        let persist = opts.profile.as_ref().is_some_and(|p| p.persist);
+        let source = self.profile_path(profile)?;
+        if persist {
+            if lock(&self.browsers)
+                .values()
+                .any(|b| b.profile_dir.as_deref() == Some(source.as_path()))
+            {
+                return Err(Error::invalid(
+                    "profile",
+                    format!(
+                        "'{}' is in use by another running session",
+                        profile.as_str()
+                    ),
+                ));
+            }
+            fs::create_dir_all(&source)?;
+            Ok((source.clone(), Some(source)))
+        } else {
+            // Without persist the session works on a copy, so its changes are thrown away.
+            if !source.is_dir() {
+                return Err(Error::NotFound(format!(
+                    "local profile '{}'",
+                    profile.as_str()
+                )));
+            }
+            let dir = run_dir.join("user-data");
+            copy_dir(&source, &dir)?;
+            Ok((dir, None))
+        }
+    }
+
+    fn schedule_max_duration(&self, id: &str, max: Duration) {
+        let Ok(handle) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        let registry = Arc::downgrade(&self.browsers);
+        let id = id.to_string();
+        handle.spawn(async move {
+            tokio::time::sleep(max).await;
+            let Some(registry) = registry.upgrade() else {
+                return;
+            };
+            let browser = lock(&registry).remove(&id);
+            if let Some(browser) = browser {
+                tracing::info!(%id, "local session reached max_duration; stopping it");
+                browser.stop().await;
+            }
+        });
+    }
+
+    fn snapshot(browser: &mut LocalBrowser) -> Session {
+        let mut session = browser.session.clone();
+        if !browser.is_running() {
+            session.status = SessionStatus::Stopped;
+        }
+        session
+    }
+}
+
+impl Drop for LocalProvider {
+    fn drop(&mut self) {
+        let browsers: Vec<LocalBrowser> = lock(&self.browsers).drain().map(|(_, b)| b).collect();
+        for mut browser in browsers {
+            browser.stop_blocking(DROP_STOP);
+        }
+    }
+}
+
+#[async_trait]
+impl BrowserProvider for LocalProvider {
+    fn kind(&self) -> ProviderKind {
+        ProviderKind::Local
+    }
+
+    fn capabilities(&self) -> &Capabilities {
+        self.caps
+    }
+
+    fn validate(&self, opts: &SessionOptions) -> Result<()> {
+        let mut checked = opts.clone();
+        if self.opts.engine == LocalEngine::Lightpanda && opts.headless == Some(true) {
+            checked.headless = None;
+        }
+        validate_common(ProviderKind::Local, self.caps, &checked)?;
+        if !opts.extra.is_null() && opts.extra.as_object().is_some_and(|m| !m.is_empty()) {
+            return Err(Error::unsupported(
+                ProviderKind::Local,
+                "extra (use LocalOptions.args for browser flags)",
+            ));
+        }
+        if let Some(Proxy::Custom {
+            username, password, ..
+        }) = &opts.proxy
+            && (username.is_some() || password.is_some())
+        {
+            return Err(Error::invalid(
+                "proxy",
+                "Chromium's --proxy-server takes no credentials",
+            ));
+        }
+        if let Some(profile) = opts.profile.as_ref().and_then(|p| p.profile.as_ref()) {
+            check_profile_name(profile.as_str())?;
+        }
+        Ok(())
+    }
+
+    async fn create_session(&self, opts: &SessionOptions) -> Result<Session> {
+        self.validate(opts)?;
+        let browser = self.launch(opts).await?;
+        let session = browser.session.clone();
+        lock(&self.browsers).insert(session.id.clone(), browser);
+        if let Some(max) = opts.max_duration {
+            self.schedule_max_duration(&session.id, max);
+        }
+        Ok(session)
+    }
+
+    async fn get_session(&self, id: &str) -> Result<Session> {
+        let mut browsers = lock(&self.browsers);
+        let browser = browsers
+            .get_mut(id)
+            .ok_or_else(|| Error::NotFound(format!("local session '{id}'")))?;
+        Ok(Self::snapshot(browser))
+    }
+
+    async fn list_sessions(&self, filter: &ListFilter) -> Result<Vec<Session>> {
+        let mut browsers = lock(&self.browsers);
+        let mut out: Vec<Session> = browsers
+            .values_mut()
+            .map(Self::snapshot)
+            .filter(|s| filter.matches(s))
+            .collect();
+        out.sort_by_key(|s| s.created_at);
+        Ok(out)
+    }
+
+    async fn close_session(&self, id: &str) -> Result<()> {
+        let browser = lock(&self.browsers).remove(id);
+        match browser {
+            Some(browser) => {
+                browser.stop().await;
+                Ok(())
+            }
+            None => Err(Error::NotFound(format!("local session '{id}'"))),
+        }
+    }
+
+    fn close_now(&self, id: &str) -> bool {
+        let browser = lock(&self.browsers).remove(id);
+        match browser {
+            Some(mut browser) => {
+                browser.stop_blocking(DROP_STOP);
+                true
+            }
+            None => true,
+        }
+    }
+
+    async fn create_profile(&self, name: Option<&str>) -> Result<Profile> {
+        self.require_profiles()?;
+        let name = name.ok_or_else(|| {
+            Error::invalid(
+                "profile name",
+                "local profiles need a name (their directory)",
+            )
+        })?;
+        let path = self.profile_path(&ProfileRef::Name(name.to_string()))?;
+        fs::create_dir_all(&path)?;
+        self.get_profile(&ProfileRef::Name(name.to_string())).await
+    }
+
+    async fn get_profile(&self, profile: &ProfileRef) -> Result<Profile> {
+        self.require_profiles()?;
+        let path = self.profile_path(profile)?;
+        if !path.is_dir() {
+            return Err(Error::NotFound(format!(
+                "local profile '{}'",
+                profile.as_str()
+            )));
+        }
+        Ok(local_profile(profile.as_str(), &path))
+    }
+
+    async fn list_profiles(&self) -> Result<Vec<Profile>> {
+        self.require_profiles()?;
+        let Ok(entries) = fs::read_dir(&self.profiles_dir) else {
+            return Ok(Vec::new());
+        };
+        let mut out: Vec<Profile> = entries
+            .flatten()
+            .filter(|e| e.path().is_dir())
+            .filter_map(|e| {
+                let name = e.file_name().to_string_lossy().into_owned();
+                check_profile_name(&name).ok()?;
+                Some(local_profile(&name, &e.path()))
+            })
+            .collect();
+        out.sort_by(|a, b| a.id.cmp(&b.id));
+        Ok(out)
+    }
+
+    async fn delete_profile(&self, profile: &ProfileRef) -> Result<()> {
+        self.require_profiles()?;
+        let path = self.profile_path(profile)?;
+        if lock(&self.browsers)
+            .values()
+            .any(|b| b.profile_dir.as_deref() == Some(path.as_path()))
+        {
+            return Err(Error::invalid(
+                "profile",
+                format!("'{}' is in use by a running session", profile.as_str()),
+            ));
+        }
+        if !path.is_dir() {
+            return Err(Error::NotFound(format!(
+                "local profile '{}'",
+                profile.as_str()
+            )));
+        }
+        fs::remove_dir_all(&path)?;
+        Ok(())
+    }
+}
+
+impl LocalProvider {
+    fn require_profiles(&self) -> Result<()> {
+        if self.caps.profiles {
+            Ok(())
+        } else {
+            Err(Error::unsupported(
+                ProviderKind::Local,
+                "profiles (lightpanda)",
+            ))
+        }
+    }
+}
+
+fn local_profile(name: &str, path: &Path) -> Profile {
+    let mut profile = Profile::new(ProviderKind::Local, name);
+    profile.name = Some(name.to_string());
+    profile.created_at = fs::metadata(path)
+        .and_then(|m| m.created().or_else(|_| m.modified()))
+        .ok()
+        .map(chrono::DateTime::<Utc>::from);
+    profile.raw = serde_json::json!({"path": path.display().to_string()});
+    profile
+}
+
+/// `ws://127.0.0.1:<port><path>` from Chromium's `DevToolsActivePort` file.
+fn read_devtools_port(user_data_dir: &Path) -> Option<String> {
+    let content = fs::read_to_string(user_data_dir.join("DevToolsActivePort")).ok()?;
+    let mut lines = content.lines();
+    let port: u16 = lines.next()?.trim().parse().ok()?;
+    let path = lines.next()?.trim();
+    if port == 0 || !path.starts_with("/devtools/browser/") {
+        return None;
+    }
+    Some(format!("ws://127.0.0.1:{port}{path}"))
+}
+
+async fn probe_lightpanda(port: u16) -> Option<String> {
+    let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+    tokio::task::spawn_blocking(move || {
+        std::net::TcpStream::connect_timeout(&addr, Duration::from_millis(200)).ok()
+    })
+    .await
+    .ok()
+    .flatten()
+    .map(|_| format!("ws://127.0.0.1:{port}"))
+}
+
+fn free_port() -> Result<u16> {
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0))?;
+    Ok(listener.local_addr()?.port())
+}
+
+fn read_tail(path: &Path) -> String {
+    let Ok(mut file) = fs::File::open(path) else {
+        return "(no output)".into();
+    };
+    let len = file.metadata().map(|m| m.len()).unwrap_or(0);
+    let _ = file.seek(SeekFrom::Start(len.saturating_sub(2000)));
+    let mut buf = String::new();
+    let _ = file.read_to_string(&mut buf);
+    let trimmed = buf.trim();
+    if trimmed.is_empty() {
+        "(no output)".into()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+/// Copy a profile directory, skipping Chromium's lock files.
+fn copy_dir(from: &Path, to: &Path) -> Result<()> {
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if name.to_string_lossy().starts_with("Singleton") {
+            continue;
+        }
+        let target = to.join(&name);
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            copy_dir(&entry.path(), &target)?;
+        } else if kind.is_file() {
+            fs::copy(entry.path(), &target)?;
+        }
+    }
+    Ok(())
+}
+
+/// Spawn `sh` waiting on a pipe from this process; when the pipe closes (this process exited),
+/// it kills the browser's process group and removes the session's run directory.
+#[cfg(unix)]
+fn spawn_watchdog(pgid: u32, run_dir: &Path) -> Option<(Child, ChildStdin)> {
+    use std::os::unix::process::CommandExt;
+
+    let mut child = Command::new("/bin/sh")
+        .arg("-c")
+        .arg(r#"read _ignored; kill -s KILL -- -"$1" 2>/dev/null; sleep 1; rm -rf -- "$2""#)
+        .arg("sh")
+        .arg(pgid.to_string())
+        .arg(run_dir)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0)
+        .spawn()
+        .map_err(|e| tracing::warn!(error = %e, "cannot start the browser watchdog"))
+        .ok()?;
+    let stdin = child.stdin.take()?;
+    Some((child, stdin))
+}
+
+#[cfg(not(unix))]
+fn spawn_watchdog(_pgid: u32, _run_dir: &Path) -> Option<(Child, ChildStdin)> {
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn devtools_port_file_is_parsed() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(read_devtools_port(dir.path()).is_none());
+        fs::write(
+            dir.path().join("DevToolsActivePort"),
+            "9333\n/devtools/browser/abc\n",
+        )
+        .unwrap();
+        assert_eq!(
+            read_devtools_port(dir.path()).unwrap(),
+            "ws://127.0.0.1:9333/devtools/browser/abc"
+        );
+        fs::write(dir.path().join("DevToolsActivePort"), "9333\n").unwrap();
+        assert!(read_devtools_port(dir.path()).is_none());
+    }
+
+    #[test]
+    fn profile_names_are_checked() {
+        assert!(check_profile_name("work-1.main_x").is_ok());
+        for bad in ["", ".", "..", "a/b", "a\\b", "with space"] {
+            assert!(check_profile_name(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn chromium_args_follow_options() {
+        let provider = LocalProvider::new(&ClientOptions::default()).unwrap();
+        let opts = SessionOptions::default()
+            .with_viewport(crate::Viewport::new(800, 600))
+            .with_headless(false)
+            .with_start_url("https://example.com/");
+        let args = provider.chromium_args(&opts, Path::new("/tmp/x")).unwrap();
+        assert!(args.contains(&"--window-size=800,600".to_string()));
+        assert!(!args.iter().any(|a| a.starts_with("--headless")));
+        assert_eq!(args.last().unwrap(), "https://example.com/");
+        let args = provider
+            .chromium_args(&SessionOptions::default(), Path::new("/tmp/x"))
+            .unwrap();
+        assert!(args.contains(&"--headless=new".to_string()));
+    }
+}

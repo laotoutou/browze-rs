@@ -1,0 +1,4804 @@
+{
+ "components": {
+  "schemas": {
+   "CreateSessionRequest": {
+    "additionalProperties": false,
+    "description": "Request body schema for creating a new browser session.",
+    "nullable": true,
+    "properties": {
+     "blockAds": {
+      "description": "Block ads in the browser session. Default is true.",
+      "type": "boolean"
+     },
+     "caCertificates": {
+      "description": "PEM-encoded root CA certificates to trust in this session. THIS IS CURRENTLY AN EXPERIMENTAL FEATURE.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "concurrency": {
+      "description": "Number of sessions to create concurrently (check your plan limit)",
+      "maximum": 9007199254740991,
+      "minimum": -9007199254740991,
+      "type": "integer"
+     },
+     "credentials": {
+      "additionalProperties": false,
+      "description": "Configuration for session credentials. Set enabled to false to disable credentials, including those inherited from a profile. Credentials are opt-in at creation; only credentials-enabled sessions can have credentials attached later (otherwise 409 `credentials_not_enabled`).",
+      "properties": {
+       "autoSubmit": {
+        "type": "boolean"
+       },
+       "bindings": {
+        "description": "At most 100 bindings. KV references may use { reference, allowedOrigins }, with at most 20 canonical HTTP(S) origins; omitted or empty origins match nothing.",
+        "items": {
+         "anyOf": [
+          {
+           "maxLength": 2048,
+           "type": "string"
+          },
+          {
+           "additionalProperties": false,
+           "properties": {
+            "allowedOrigins": {
+             "items": {
+              "maxLength": 512,
+              "minLength": 1,
+              "type": "string"
+             },
+             "maxItems": 20,
+             "type": "array"
+            },
+            "reference": {
+             "maxLength": 2048,
+             "type": "string"
+            }
+           },
+           "required": [
+            "reference",
+            "allowedOrigins"
+           ],
+           "type": "object"
+          }
+         ]
+        },
+        "maxItems": 100,
+        "type": "array"
+       },
+       "blurFields": {
+        "type": "boolean"
+       },
+       "credentialIds": {
+        "description": "Bind the session to these credentials (ids of Secrets of kind `credential` in the session's project). A bound session only ever fills these, never others by namespace and origin. Implies `lookup: \"explicit\"`. Change them later with /v1/sessions/{id}/credentials. Errors: 400 `credential_not_bindable` (param `credentials.credentialIds`), 400 `too_many_credentials`, 409 `session_id_taken` (a custom sessionId that already has a session or credential bindings).",
+        "items": {
+         "format": "uuid",
+         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+         "type": "string"
+        },
+        "maxItems": 100,
+        "type": "array"
+       },
+       "credentialProvider": {
+        "description": "Credential provider to use for runtime credential resolution. Defaults to \"steel\".",
+        "type": "string"
+       },
+       "domTrigger": {
+        "description": "Allow any script on the page, including third-party scripts, to request credential form operations through DOM events. Disabled by default.",
+        "type": "boolean"
+       },
+       "enabled": {
+        "description": "Set to false to disable credential injection for this session.",
+        "type": "boolean"
+       },
+       "exactOrigin": {
+        "description": "Deprecated and ignored: credentials only ever match their own origin or their additionalOrigins.",
+        "type": "boolean"
+       },
+       "lookup": {
+        "description": "`implicit` (default without credentialIds or bindings): fill credentials stored for the session's namespace and the page origin. `explicit` (default when credentialIds or bindings is supplied): fill only direct credentials and credentials in bound Vaults, including future members; with none bound, nothing is filled until some are attached.",
+        "enum": [
+         "implicit",
+         "explicit"
+        ],
+        "type": "string"
+       },
+       "origins": {
+        "description": "Optional allowlist of credential origins to inject into this session.",
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       }
+      },
+      "type": "object"
+     },
+     "debugConfig": {
+      "additionalProperties": false,
+      "description": "Configuration for the debug URL and session viewer. Controls interaction capabilities, cursor visibility, and other debug-related settings.",
+      "properties": {
+       "interactive": {
+        "default": true,
+        "description": "Allow interaction with the browser session via the debug URL viewer. When false, the session viewer will be view-only. Default is true.",
+        "type": "boolean"
+       },
+       "systemCursor": {
+        "default": true,
+        "description": "Show the OS-level mouse cursor in the WebRTC stream (headful mode only). When false, the system cursor will not be rendered in the stream. Default is true.",
+        "type": "boolean"
+       }
+      },
+      "type": "object"
+     },
+     "deviceConfig": {
+      "additionalProperties": false,
+      "description": "Device configuration for the session. Specify 'mobile' for mobile device fingerprints and configurations.",
+      "properties": {
+       "device": {
+        "default": "desktop",
+        "enum": [
+         "desktop",
+         "mobile"
+        ],
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "dimensions": {
+      "additionalProperties": false,
+      "description": "Viewport and browser window dimensions for the session. Mobile sessions require dimensions of at least 508x1074; smaller mobile dimensions are rejected with a 400 response.",
+      "properties": {
+       "height": {
+        "description": "Height of the session",
+        "maximum": 9007199254740991,
+        "minimum": -9007199254740991,
+        "type": "integer"
+       },
+       "width": {
+        "description": "Width of the session",
+        "maximum": 9007199254740991,
+        "minimum": -9007199254740991,
+        "type": "integer"
+       }
+      },
+      "required": [
+       "width",
+       "height"
+      ],
+      "type": "object"
+     },
+     "experimentalFeatures": {
+      "description": "Enable experimental features for the session.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "extensionIds": {
+      "description": "Array of extension IDs to install in the session. Use ['all_ext'] to install all uploaded extensions.",
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "fullscreen": {
+      "description": "Launch the browser in fullscreen mode, covering the full screen with no Chrome UI. Default is false.",
+      "type": "boolean"
+     },
+     "headless": {
+      "description": "Enable headless browser mode (disable Headful mode)",
+      "type": "boolean"
+     },
+     "inactivityTimeout": {
+      "description": "Inactivity timeout in milliseconds. When set, the session is released if no CDP command or remote input is received for this duration, even if `timeout` has not yet elapsed. Note that `timeout` remains the hard cap on session lifetime: if `inactivityTimeout` is greater than or equal to the effective `timeout`, it has no effect since `timeout` always elapses first. Omit to disable.",
+      "maximum": 9007199254740991,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "isSelenium": {
+      "deprecated": true,
+      "description": "Deprecated. Selenium sessions are no longer supported, and a request that sets this to true is rejected with 400. Connect over CDP with Playwright or Puppeteer instead.",
+      "type": "boolean"
+     },
+     "metadata": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "maxLength": 1024,
+         "type": "string"
+        },
+        {
+         "type": "number"
+        },
+        {
+         "type": "boolean"
+        }
+       ]
+      },
+      "description": "Customer-defined flat metadata: up to 50 keys and 8192 UTF-8 JSON bytes. Keys must start with a letter, use only letters, digits, underscores, dots or hyphens, and be at most 64 characters; steel_ is reserved. Values are strings (up to 1024 characters, valid Unicode without NUL), finite numbers or booleans. Numbers and booleans are stored as strings, so 3 and \"3\" are the same value.",
+      "type": "object"
+     },
+     "namespace": {
+      "description": "The namespace the session should be created against. Defaults to \"default\".",
+      "pattern": "^(?!\\.\\.?$)[A-Za-z0-9_.:-]+$",
+      "type": "string"
+     },
+     "optimizeBandwidth": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "additionalProperties": false,
+        "properties": {
+         "blockHosts": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "blockImages": {
+          "type": "boolean"
+         },
+         "blockMedia": {
+          "type": "boolean"
+         },
+         "blockStylesheets": {
+          "type": "boolean"
+         },
+         "blockUrlPatterns": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         }
+        },
+        "type": "object"
+       }
+      ],
+      "description": "Enable bandwidth optimizations. Passing true enables all flags (except hosts/patterns). Object allows granular control."
+     },
+     "persistProfile": {
+      "description": "This flag will persist the user profile for the session.",
+      "type": "boolean"
+     },
+     "profileId": {
+      "description": "This flag will set the profile for the session.",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+     },
+     "projectId": {
+      "description": "The project to create the session in. When provided, the session namespace is resolved from the project.",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+     },
+     "proxyUrl": {
+      "description": "Custom proxy URL for the browser session. Overrides useProxy, disabling Steel-provided proxies in favor of your specified proxy. Format: http(s)://username:password@hostname:port or socks5://username:password@hostname:port",
+      "format": "uri",
+      "type": "string"
+     },
+     "recording": {
+      "description": "Record the headful session for playback after it ends. Default is true. Disabling recording does not affect live WHEP viewing.",
+      "type": "boolean"
+     },
+     "region": {
+      "description": "The desired region for the session. Available: us-east, us-west, us-central, eu-west, eu-central, ap-northeast, ap-southeast, sa-east. Legacy codes (iad, lax, ord) are also accepted."
+     },
+     "sessionContext": {
+      "additionalProperties": false,
+      "description": "Session context data to be used in the created session. Sessions will start with an empty context by default.",
+      "properties": {
+       "cookies": {
+        "description": "Cookies to initialize in the session",
+        "items": {
+         "additionalProperties": false,
+         "properties": {
+          "domain": {
+           "description": "The domain of the cookie",
+           "type": "string"
+          },
+          "expires": {
+           "description": "The expiration date of the cookie",
+           "type": "number"
+          },
+          "httpOnly": {
+           "description": "Whether the cookie is HTTP only",
+           "type": "boolean"
+          },
+          "name": {
+           "description": "The name of the cookie",
+           "type": "string"
+          },
+          "partitionKey": {
+           "additionalProperties": false,
+           "description": "The partition key of the cookie",
+           "properties": {
+            "hasCrossSiteAncestor": {
+             "description": "Indicates if the cookie has any ancestors that are cross-site to the topLevelSite.",
+             "type": "boolean"
+            },
+            "topLevelSite": {
+             "description": "The site of the top-level URL the browser was visiting at the start of the request to the endpoint that set the cookie.",
+             "type": "string"
+            }
+           },
+           "required": [
+            "topLevelSite",
+            "hasCrossSiteAncestor"
+           ],
+           "type": "object"
+          },
+          "path": {
+           "description": "The path of the cookie",
+           "type": "string"
+          },
+          "priority": {
+           "description": "The priority of the cookie",
+           "enum": [
+            "Low",
+            "Medium",
+            "High"
+           ],
+           "type": "string"
+          },
+          "sameParty": {
+           "description": "Whether the cookie is a same party cookie",
+           "type": "boolean"
+          },
+          "sameSite": {
+           "description": "The same site attribute of the cookie",
+           "enum": [
+            "Strict",
+            "Lax",
+            "None"
+           ],
+           "type": "string"
+          },
+          "secure": {
+           "description": "Whether the cookie is secure",
+           "type": "boolean"
+          },
+          "session": {
+           "description": "Whether the cookie is a session cookie",
+           "type": "boolean"
+          },
+          "size": {
+           "description": "The size of the cookie",
+           "type": "number"
+          },
+          "sourcePort": {
+           "description": "The source port of the cookie",
+           "type": "number"
+          },
+          "sourceScheme": {
+           "description": "The source scheme of the cookie",
+           "enum": [
+            "Unset",
+            "NonSecure",
+            "Secure"
+           ],
+           "type": "string"
+          },
+          "url": {
+           "description": "The URL of the cookie",
+           "type": "string"
+          },
+          "value": {
+           "description": "The value of the cookie",
+           "type": "string"
+          }
+         },
+         "required": [
+          "name",
+          "value"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       },
+       "indexedDB": {
+        "additionalProperties": {
+         "items": {
+          "additionalProperties": false,
+          "properties": {
+           "data": {
+            "items": {
+             "additionalProperties": false,
+             "properties": {
+              "id": {
+               "type": "number"
+              },
+              "name": {
+               "type": "string"
+              },
+              "records": {
+               "items": {
+                "additionalProperties": false,
+                "properties": {
+                 "blobFiles": {
+                  "items": {
+                   "additionalProperties": false,
+                   "properties": {
+                    "blobNumber": {
+                     "type": "number"
+                    },
+                    "filename": {
+                     "type": "string"
+                    },
+                    "lastModified": {
+                     "format": "date-time",
+                     "type": "string"
+                    },
+                    "mimeType": {
+                     "type": "string"
+                    },
+                    "path": {
+                     "type": "string"
+                    },
+                    "size": {
+                     "type": "number"
+                    }
+                   },
+                   "required": [
+                    "blobNumber",
+                    "mimeType",
+                    "size"
+                   ],
+                   "type": "object"
+                  },
+                  "type": "array"
+                 },
+                 "key": {},
+                 "value": {}
+                },
+                "required": [
+                 "key",
+                 "value"
+                ],
+                "type": "object"
+               },
+               "type": "array"
+              }
+             },
+             "required": [
+              "id",
+              "name",
+              "records"
+             ],
+             "type": "object"
+            },
+            "type": "array"
+           },
+           "id": {
+            "type": "number"
+           },
+           "name": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "id",
+           "name",
+           "data"
+          ],
+          "type": "object"
+         },
+         "type": "array"
+        },
+        "description": "Domain-specific indexedDB items to initialize in the session",
+        "type": "object"
+       },
+       "localStorage": {
+        "additionalProperties": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "type": "object"
+        },
+        "description": "Domain-specific localStorage items to initialize in the session",
+        "type": "object"
+       },
+       "sessionStorage": {
+        "additionalProperties": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "type": "object"
+        },
+        "description": "Domain-specific sessionStorage items to initialize in the session",
+        "type": "object"
+       }
+      },
+      "type": "object"
+     },
+     "sessionId": {
+      "deprecated": true,
+      "description": "Deprecated. A session ID of your choice. Steel will reject it in a future release, because the ID that Steel generates records where the session runs. Omit it, use the `id` in the response, and put your own ID in `metadata`.",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+     },
+     "solveCaptcha": {
+      "description": "Enable automatic captcha solving. Default is false.",
+      "type": "boolean"
+     },
+     "stealthConfig": {
+      "additionalProperties": false,
+      "description": "Stealth configuration for the session",
+      "properties": {
+       "autoCaptchaSolving": {
+        "description": "When true, captchas will be automatically solved when detected. When false, use the solve endpoints to manually initiate solving.",
+        "type": "boolean"
+       },
+       "humanizeInteractions": {
+        "description": "This flag will make the browser act more human-like by moving the mouse in a more natural way.",
+        "type": "boolean"
+       },
+       "skipFingerprintInjection": {
+        "description": "This flag will skip the fingerprint generation for the session.",
+        "type": "boolean"
+       }
+      },
+      "type": "object"
+     },
+     "timeout": {
+      "description": "Session timeout duration in milliseconds. Default is 300000 (5 minutes). On Launch and Scale, a value over the plan's maximum runs at the maximum; the response's `timeout` shows the value used.",
+      "maximum": 9007199254740991,
+      "minimum": -9007199254740991,
+      "type": "integer"
+     },
+     "useProxy": {
+      "anyOf": [
+       {
+        "anyOf": [
+         {
+          "description": "Simple boolean to enable/disable Steel proxies",
+          "type": "boolean"
+         },
+         {
+          "anyOf": [
+           {
+            "additionalProperties": false,
+            "properties": {
+             "geolocation": {
+              "additionalProperties": false,
+              "description": "Geographic location for the proxy",
+              "properties": {
+               "city": {
+                "description": "City name (e.g., 'NEW_YORK', 'LOS_ANGELES')",
+                "enum": [
+                 "A_CORUNA",
+                 "ABIDJAN",
+                 "ABU_DHABI",
+                 "ABUJA",
+                 "ACAPULCO_DE JUAREZ",
+                 "ACCRA",
+                 "ADANA",
+                 "ADAPAZARI",
+                 "ADDIS_ABABA",
+                 "ADELAIDE",
+                 "AFYONKARAHISAR",
+                 "AGADIR",
+                 "AGUAS_LINDAS DE GOIAS",
+                 "AGUASCALIENTES",
+                 "AHMEDABAD",
+                 "AIZAWL",
+                 "AJMAN",
+                 "AKRON",
+                 "AKSARAY",
+                 "AL_AIN CITY",
+                 "AL_MANSURAH",
+                 "AL_QATIF",
+                 "ALAJUELA",
+                 "ALBANY",
+                 "ALBUQUERQUE",
+                 "ALEXANDRIA",
+                 "ALGIERS",
+                 "ALICANTE",
+                 "ALMADA",
+                 "ALMATY",
+                 "ALMERE_STAD",
+                 "ALVORADA",
+                 "AMADORA",
+                 "AMASYA",
+                 "AMBATO",
+                 "AMERICANA",
+                 "AMMAN",
+                 "AMSTERDAM",
+                 "ANANINDEUA",
+                 "ANAPOLIS",
+                 "ANGELES_CITY",
+                 "ANGERS",
+                 "ANGRA_DOS REIS",
+                 "ANKARA",
+                 "ANTAKYA",
+                 "ANTALYA",
+                 "ANTANANARIVO",
+                 "ANTIPOLO_CITY",
+                 "ANTOFAGASTA",
+                 "ANTWERP",
+                 "APARECIDA_DE GOIANIA",
+                 "APODACA",
+                 "ARACAJU",
+                 "ARACATUBA",
+                 "ARAD",
+                 "ARAGUAINA",
+                 "ARAPIRACA",
+                 "ARARAQUARA",
+                 "AREQUIPA",
+                 "ARICA",
+                 "ARLINGTON",
+                 "ARYANAH",
+                 "ASTANA",
+                 "ASUNCION",
+                 "ASYUT",
+                 "ATAKUM",
+                 "ATHENS",
+                 "ATIBAIA",
+                 "ATLANTA",
+                 "AUBURN",
+                 "AUCKLAND",
+                 "AURORA",
+                 "AUSTIN",
+                 "AVELLANEDA",
+                 "AYDIN",
+                 "AZCAPOTZALCO",
+                 "BACOLOD_CITY",
+                 "BACOOR",
+                 "BAGHDAD",
+                 "BAGUIO_CITY",
+                 "BAHIA_BLANCA",
+                 "BAKERSFIELD",
+                 "BAKU",
+                 "BALIKESIR",
+                 "BALIKPAPAN",
+                 "BALNEARIO_CAMBORIU",
+                 "BALTIMORE",
+                 "BANDAR_LAMPUNG",
+                 "BANDAR_SERI BEGAWAN",
+                 "BANDUNG",
+                 "BANGKOK",
+                 "BANJA_LUKA",
+                 "BANJARMASIN",
+                 "BARCELONA",
+                 "BARI",
+                 "BARQUISIMETO",
+                 "BARRA_MANSA",
+                 "BARRANQUILLA",
+                 "BARUERI",
+                 "BATAM",
+                 "BATANGAS",
+                 "BATMAN",
+                 "BATNA_CITY",
+                 "BATON_ROUGE",
+                 "BATUMI",
+                 "BAURU",
+                 "BEIRUT",
+                 "BEJAIA",
+                 "BEKASI",
+                 "BELEM",
+                 "BELFAST",
+                 "BELFORD_ROXO",
+                 "BELGRADE",
+                 "BELO_HORIZONTE",
+                 "BENGALURU",
+                 "BENI_MELLAL",
+                 "BERAZATEGUI",
+                 "BERN",
+                 "BETIM",
+                 "BHARATPUR",
+                 "BHOPAL",
+                 "BHUBANESWAR",
+                 "BIALYSTOK",
+                 "BIEN_HOA",
+                 "BILBAO",
+                 "BILECIK",
+                 "BIRATNAGAR",
+                 "BIRMINGHAM",
+                 "BISHKEK",
+                 "BIZERTE",
+                 "BLIDA",
+                 "BLOEMFONTEIN",
+                 "BLOOMINGTON",
+                 "BLUMENAU",
+                 "BOA_VISTA",
+                 "BOCHUM",
+                 "BOGOR",
+                 "BOGOTA",
+                 "BOISE",
+                 "BOKSBURG",
+                 "BOLOGNA",
+                 "BOLU",
+                 "BORDEAUX",
+                 "BOSTON",
+                 "BOTUCATU",
+                 "BRADFORD",
+                 "BRAGA",
+                 "BRAGANCA_PAULISTA",
+                 "BRAMPTON",
+                 "BRASILIA",
+                 "BRASOV",
+                 "BRATISLAVA",
+                 "BREMEN",
+                 "BRESCIA",
+                 "BREST",
+                 "BRIDGETOWN",
+                 "BRISBANE",
+                 "BRISTOL",
+                 "BRNO",
+                 "BROOKLYN",
+                 "BRUSSELS",
+                 "BUCARAMANGA",
+                 "BUCHAREST",
+                 "BUDAPEST",
+                 "BUENOS_AIRES",
+                 "BUFFALO",
+                 "BUK_GU",
+                 "BUKHARA",
+                 "BURGAS",
+                 "BURNABY",
+                 "BURSA",
+                 "BUTUAN",
+                 "BYDGOSZCZ",
+                 "CABANATUAN_CITY",
+                 "CABO_FRIO",
+                 "CABUYAO",
+                 "CACHOEIRO_DE ITAPEMIRIM",
+                 "CAGAYAN_DE ORO",
+                 "CAGLIARI",
+                 "CAIRO",
+                 "CALAMBA",
+                 "CALGARY",
+                 "CALOOCAN_CITY",
+                 "CAMACARI",
+                 "CAMARAGIBE",
+                 "CAMPECHE",
+                 "CAMPINA_GRANDE",
+                 "CAMPINAS",
+                 "CAMPO_GRANDE",
+                 "CAMPO_LARGO",
+                 "CAMPOS_DOS GOYTACAZES",
+                 "CAN_THO",
+                 "CANOAS",
+                 "CANTON",
+                 "CAPE_TOWN",
+                 "CARACAS",
+                 "CARAGUATATUBA",
+                 "CARAPICUIBA",
+                 "CARDIFF",
+                 "CARIACICA",
+                 "CARMONA",
+                 "CARTAGENA",
+                 "CARUARU",
+                 "CASABLANCA",
+                 "CASCAVEL",
+                 "CASEROS",
+                 "CASTANHAL",
+                 "CASTRIES",
+                 "CATALAO",
+                 "CATAMARCA",
+                 "CATANDUVA",
+                 "CATANIA",
+                 "CAUCAIA",
+                 "CAXIAS_DO SUL",
+                 "CEBU_CITY",
+                 "CENTRAL",
+                 "CENTRO",
+                 "CENTURION",
+                 "CHAGUANAS",
+                 "CHANDIGARH",
+                 "CHANDLER",
+                 "CHANG_HUA",
+                 "CHAPECO",
+                 "CHARLESTON",
+                 "CHARLOTTE",
+                 "CHELYABINSK",
+                 "CHENNAI",
+                 "CHERKASY",
+                 "CHERNIVTSI",
+                 "CHIA",
+                 "CHIANG_MAI",
+                 "CHICLAYO",
+                 "CHIHUAHUA_CITY",
+                 "CHIMBOTE",
+                 "CHISINAU",
+                 "CHITTAGONG",
+                 "CHRISTCHURCH",
+                 "CINCINNATI",
+                 "CIREBON",
+                 "CITY_OF MUNTINLUPA",
+                 "CIUDAD_DEL ESTE",
+                 "CIUDAD_GUAYANA",
+                 "CIUDAD_JUAREZ",
+                 "CIUDAD_NEZAHUALCOYOTL",
+                 "CIUDAD_OBREGON",
+                 "CLEVELAND",
+                 "CLUJ_NAPOCA",
+                 "COCHABAMBA",
+                 "COIMBATORE",
+                 "COIMBRA",
+                 "COLOGNE",
+                 "COLOMBO",
+                 "COLORADO_SPRINGS",
+                 "COLUMBIA",
+                 "COLUMBUS",
+                 "COMODORO_RIVADAVIA",
+                 "CONCEPCION",
+                 "CONCORD",
+                 "CONSTANTA",
+                 "CONSTANTINE",
+                 "CONTAGEM",
+                 "COPENHAGEN",
+                 "CORDOBA",
+                 "CORRIENTES",
+                 "CORUM",
+                 "COTIA",
+                 "COVENTRY",
+                 "CRAIOVA",
+                 "CRICIUMA",
+                 "CROYDON",
+                 "CUAUTITLAN_IZCALLI",
+                 "CUCUTA",
+                 "CUENCA",
+                 "CUERNAVACA",
+                 "CUIABA",
+                 "CULIACAN",
+                 "CURITIBA",
+                 "CUSCO",
+                 "DA_NANG",
+                 "DAGUPAN",
+                 "DAKAR",
+                 "DALLAS",
+                 "DAMIETTA",
+                 "DAMMAM",
+                 "DAR_ES SALAAM",
+                 "DASMARINAS",
+                 "DAVAO_CITY",
+                 "DAYTON",
+                 "DEBRECEN",
+                 "DECATUR",
+                 "DEHRADUN",
+                 "DELHI",
+                 "DENIZLI",
+                 "DENPASAR",
+                 "DENVER",
+                 "DEPOK",
+                 "DERBY",
+                 "DETROIT",
+                 "DHAKA",
+                 "DIADEMA",
+                 "DIVINOPOLIS",
+                 "DIYARBAKIR",
+                 "DJELFA",
+                 "DNIPRO",
+                 "DOHA",
+                 "DORTMUND",
+                 "DOURADOS",
+                 "DRESDEN",
+                 "DUBAI",
+                 "DUBLIN",
+                 "DUEZCE",
+                 "DUISBURG",
+                 "DUQUE_DE CAXIAS",
+                 "DURANGO",
+                 "DURBAN",
+                 "DUSSELDORF",
+                 "ECATEPEC",
+                 "EDINBURGH",
+                 "EDIRNE",
+                 "EDMONTON",
+                 "EL_JADIDA",
+                 "EL_PASO",
+                 "ELAZIG",
+                 "EMBU",
+                 "ENSENADA",
+                 "ERBIL",
+                 "ERZURUM",
+                 "ESKISEHIR",
+                 "ESPOO",
+                 "ESSEN",
+                 "FAISALABAD",
+                 "FAYETTEVILLE",
+                 "FAZENDA_RIO GRANDE",
+                 "FEIRA_DE SANTANA",
+                 "FES",
+                 "FLORENCE",
+                 "FLORENCIO_VARELA",
+                 "FLORIANOPOLIS",
+                 "FONTANA",
+                 "FORMOSA",
+                 "FORT_LAUDERDALE",
+                 "FORT_WAYNE",
+                 "FORT_WORTH",
+                 "FORTALEZA",
+                 "FOZ_DO IGUACU",
+                 "FRANCA",
+                 "FRANCISCO_MORATO",
+                 "FRANCO_DA ROCHA",
+                 "FRANKFURT_AM MAIN",
+                 "FREDERICKSBURG",
+                 "FRESNO",
+                 "FUNCHAL",
+                 "GABORONE",
+                 "GAINESVILLE",
+                 "GALATI",
+                 "GANGNAM_GU",
+                 "GARANHUNS",
+                 "GATINEAU",
+                 "GAZIANTEP",
+                 "GDANSK",
+                 "GDYNIA",
+                 "GENERAL_TRIAS",
+                 "GENEVA",
+                 "GENOA",
+                 "GEORGE_TOWN",
+                 "GEORGETOWN",
+                 "GHAZIABAD",
+                 "GHENT",
+                 "GIJON",
+                 "GIRESUN",
+                 "GIZA",
+                 "GLASGOW",
+                 "GLENDALE",
+                 "GLIWICE",
+                 "GOIANIA",
+                 "GOMEL",
+                 "GOTHENBURG",
+                 "GOVERNADOR_VALADARES",
+                 "GOYANG_SI",
+                 "GRANADA",
+                 "GRAND_RAPIDS",
+                 "GRAVATAI",
+                 "GRAZ",
+                 "GREENSBORO",
+                 "GREENVILLE",
+                 "GUADALAJARA",
+                 "GUADALUPE",
+                 "GUANGZHOU",
+                 "GUARAPUAVA",
+                 "GUARATINGUETA",
+                 "GUARUJA",
+                 "GUARULHOS",
+                 "GUATEMALA_CITY",
+                 "GUAYAQUIL",
+                 "GUJRANWALA",
+                 "GURUGRAM",
+                 "GUSTAVO_ADOLFO MADERO",
+                 "GUWAHATI",
+                 "GWANAK_GU",
+                 "HACKNEY",
+                 "HAIFA",
+                 "HAIPHONG",
+                 "HAMBURG",
+                 "HAMILTON",
+                 "HANOI",
+                 "HANOVER",
+                 "HARARE",
+                 "HAVANA",
+                 "HELSINKI",
+                 "HENDERSON",
+                 "HEREDIA",
+                 "HERMOSILLO",
+                 "HIALEAH",
+                 "HO_CHI MINH CITY",
+                 "HOLLYWOOD",
+                 "HOLON",
+                 "HONOLULU",
+                 "HORTOLANDIA",
+                 "HRODNA",
+                 "HSINCHU",
+                 "HUANCAYO",
+                 "HUANUCO",
+                 "HULL",
+                 "HURLINGHAM",
+                 "HYDERABAD",
+                 "IASI",
+                 "IBAGUE",
+                 "ICA",
+                 "ILAM",
+                 "ILFORD",
+                 "ILIGAN",
+                 "ILOILO_CITY",
+                 "IMPERATRIZ",
+                 "IMUS",
+                 "INCHEON",
+                 "INDAIATUBA",
+                 "INDIANAPOLIS",
+                 "INDORE",
+                 "IPATINGA",
+                 "IPOH",
+                 "IQUIQUE",
+                 "IRVINE",
+                 "ISIDRO_CASANOVA",
+                 "ISLAMABAD",
+                 "ISLINGTON",
+                 "ISMAILIA",
+                 "ISPARTA",
+                 "ISTANBUL",
+                 "ITABORAI",
+                 "ITABUNA",
+                 "ITAJAI",
+                 "ITANHAEM",
+                 "ITAPEVI",
+                 "ITAQUAQUECETUBA",
+                 "ITUZAINGO",
+                 "IZMIR",
+                 "IZTAPALAPA",
+                 "JABOATAO_DOS GUARARAPES",
+                 "JACAREI",
+                 "JACKSON",
+                 "JACKSONVILLE",
+                 "JAIPUR",
+                 "JAKARTA",
+                 "JARAGUA_DO SUL",
+                 "JAU",
+                 "JEDDAH",
+                 "JEMBER",
+                 "JERUSALEM",
+                 "JOAO_MONLEVADE",
+                 "JOAO_PESSOA",
+                 "JODHPUR",
+                 "JOHANNESBURG",
+                 "JOHOR_BAHRU",
+                 "JOINVILLE",
+                 "JOSE_C PAZ",
+                 "JOSE_MARIA EZEIZA",
+                 "JUAREZ",
+                 "JUAZEIRO_DO NORTE",
+                 "JUIZ_DE FORA",
+                 "JUNDIAI",
+                 "KAHRAMANMARAS",
+                 "KAMPALA",
+                 "KANPUR",
+                 "KANSAS_CITY",
+                 "KAOHSIUNG_CITY",
+                 "KARABUK",
+                 "KARACHI",
+                 "KARLSRUHE",
+                 "KARNAL",
+                 "KASKI",
+                 "KASTAMONU",
+                 "KATHMANDU",
+                 "KATOWICE",
+                 "KATSINA",
+                 "KATY",
+                 "KAUNAS",
+                 "KAYSERI",
+                 "KAZAN",
+                 "KECSKEMET",
+                 "KEDIRI",
+                 "KENITRA",
+                 "KHARKIV",
+                 "KHMELNYTSKYI",
+                 "KHON_KAEN",
+                 "KIELCE",
+                 "KIGALI",
+                 "KINGSTON",
+                 "KIRKLARELI",
+                 "KISSIMMEE",
+                 "KITCHENER",
+                 "KLAIPEDA",
+                 "KNOXVILLE",
+                 "KOCHI",
+                 "KOLKATA",
+                 "KOLLAM",
+                 "KONYA",
+                 "KOSEKOY",
+                 "KOSICE",
+                 "KOTA_KINABALU",
+                 "KOZHIKODE",
+                 "KRAKOW",
+                 "KRASNODAR",
+                 "KRYVYI_RIH",
+                 "KUALA_LUMPUR",
+                 "KUCHING",
+                 "KUTAHYA",
+                 "KUTAISI",
+                 "KUWAIT_CITY",
+                 "KYIV",
+                 "LA_PAZ",
+                 "LA_PLATA",
+                 "LA_RIOJA",
+                 "LA_SERENA",
+                 "LAFAYETTE",
+                 "LAFERRERE",
+                 "LAGES",
+                 "LAGOS",
+                 "LAHORE",
+                 "LAHUG",
+                 "LAKE_WORTH",
+                 "LAKELAND",
+                 "LANCASTER",
+                 "LANUS",
+                 "LAS_PALMAS DE GRAN CANARIA",
+                 "LAS_PINAS",
+                 "LAS_VEGAS",
+                 "LAUSANNE",
+                 "LAVAL",
+                 "LAWRENCEVILLE",
+                 "LE_MANS",
+                 "LEEDS",
+                 "LEICESTER",
+                 "LEIPZIG",
+                 "LEON",
+                 "LEXINGTON",
+                 "LIBREVILLE",
+                 "LIEGE",
+                 "LILLE",
+                 "LIMA",
+                 "LIMASSOL",
+                 "LIMEIRA",
+                 "LINCOLN",
+                 "LINHARES",
+                 "LIPA_CITY",
+                 "LISBON",
+                 "LIVERPOOL",
+                 "LJUBLJANA",
+                 "LODZ",
+                 "LOJA",
+                 "LOMAS_DE ZAMORA",
+                 "LOME",
+                 "LONDRINA",
+                 "LONG_BEACH",
+                 "LONGUEUIL",
+                 "LOUISVILLE",
+                 "LUANDA",
+                 "LUBLIN",
+                 "LUCENA_CITY",
+                 "LUCKNOW",
+                 "LUDHIANA",
+                 "LUSAKA",
+                 "LUXEMBOURG",
+                 "LUZIANIA",
+                 "LVIV",
+                 "LYON",
+                 "MABALACAT",
+                 "MACAE",
+                 "MACAO",
+                 "MACAPA",
+                 "MACEIO",
+                 "MACHALA",
+                 "MADISON",
+                 "MADRID",
+                 "MAGE",
+                 "MAGELANG",
+                 "MAGNESIA_AD SIPYLUM",
+                 "MAKASSAR",
+                 "MAKATI_CITY",
+                 "MALABON",
+                 "MALAGA",
+                 "MALANG",
+                 "MALAPPURAM",
+                 "MALDONADO",
+                 "MALE",
+                 "MALMO",
+                 "MANADO",
+                 "MANAGUA",
+                 "MANAMA",
+                 "MANAUS",
+                 "MANCHESTER",
+                 "MANDALUYONG_CITY",
+                 "MANILA",
+                 "MANIZALES",
+                 "MANNHEIM",
+                 "MAPUTO",
+                 "MAR_DEL PLATA",
+                 "MARABA",
+                 "MARACAIBO",
+                 "MARACANAU",
+                 "MARACAY",
+                 "MARDIN",
+                 "MARIBOR",
+                 "MARICA",
+                 "MARIETTA",
+                 "MARIKINA_CITY",
+                 "MARILIA",
+                 "MARINGA",
+                 "MARRAKESH",
+                 "MARSEILLE",
+                 "MAUA",
+                 "MAZATLAN",
+                 "MEDAN",
+                 "MEDELLIN",
+                 "MEDINA",
+                 "MEERUT",
+                 "MEKNES",
+                 "MELBOURNE",
+                 "MEMPHIS",
+                 "MENDOZA",
+                 "MERIDA",
+                 "MERKEZ",
+                 "MERLO",
+                 "MERSIN",
+                 "MESA",
+                 "MEXICALI",
+                 "MEXICO_CITY",
+                 "MILAN",
+                 "MILTON_KEYNES",
+                 "MILWAUKEE",
+                 "MINNEAPOLIS",
+                 "MINSK",
+                 "MISKOLC",
+                 "MISSISSAUGA",
+                 "MOGI_DAS CRUZES",
+                 "MOHALI",
+                 "MONROE",
+                 "MONTE_GRANDE",
+                 "MONTEGO_BAY",
+                 "MONTERREY",
+                 "MONTES_CLAROS",
+                 "MONTEVIDEO",
+                 "MONTGOMERY",
+                 "MONTPELLIER",
+                 "MONTREAL",
+                 "MORELIA",
+                 "MORENO",
+                 "MORON",
+                 "MOSSORO",
+                 "MUGLA",
+                 "MULTAN",
+                 "MUMBAI",
+                 "MUNICH",
+                 "MURCIA",
+                 "MUSCAT",
+                 "MUZAFFARGARH",
+                 "MYKOLAYIV",
+                 "NAALDWIJK",
+                 "NAGA",
+                 "NAGPUR",
+                 "NAIROBI",
+                 "NANTES",
+                 "NAPLES",
+                 "NASHVILLE",
+                 "NASSAU",
+                 "NASUGBU",
+                 "NATAL",
+                 "NAUCALPAN",
+                 "NAVI_MUMBAI",
+                 "NEIVA",
+                 "NEUQUEN",
+                 "NEVSEHIR",
+                 "NEW_DELHI",
+                 "NEW_ORLEANS",
+                 "NEW_TAIPEI",
+                 "NEWARK",
+                 "NEWCASTLE_UPON TYNE",
+                 "NHA_TRANG",
+                 "NICE",
+                 "NICOSIA",
+                 "NILOPOLIS",
+                 "NIS",
+                 "NITEROI",
+                 "NITRA",
+                 "NIZHNIY_NOVGOROD",
+                 "NOGALES",
+                 "NOIDA",
+                 "NORTHAMPTON",
+                 "NORWICH",
+                 "NOTTINGHAM",
+                 "NOVA_FRIBURGO",
+                 "NOVA_IGUACU",
+                 "NOVI_SAD",
+                 "NOVO_HAMBURGO",
+                 "NOVOSIBIRSK",
+                 "NUREMBERG",
+                 "OAKLAND",
+                 "OAXACA_CITY",
+                 "ODESA",
+                 "OKLAHOMA_CITY",
+                 "OLINDA",
+                 "OLOMOUC",
+                 "OLONGAPO_CITY",
+                 "OLSZTYN",
+                 "OMAHA",
+                 "ORADEA",
+                 "ORAN",
+                 "ORDU",
+                 "ORLANDO",
+                 "OSASCO",
+                 "OSLO",
+                 "OSMANIYE",
+                 "OSTRAVA",
+                 "OTTAWA",
+                 "OUJDA",
+                 "OURINHOS",
+                 "PACHUCA",
+                 "PADOVA",
+                 "PALAKKAD",
+                 "PALEMBANG",
+                 "PALERMO",
+                 "PALHOCA",
+                 "PALMA",
+                 "PALMAS",
+                 "PANAMA_CITY",
+                 "PARAMARIBO",
+                 "PARANA",
+                 "PARANAGUA",
+                 "PARANAQUE_CITY",
+                 "PARAUAPEBAS",
+                 "PARIS",
+                 "PARNAIBA",
+                 "PARNAMIRIM",
+                 "PASSO_FUNDO",
+                 "PASTO",
+                 "PATAN",
+                 "PATNA",
+                 "PATOS_DE MINAS",
+                 "PAULISTA",
+                 "PECS",
+                 "PEKANBARU",
+                 "PELOTAS",
+                 "PEORIA",
+                 "PEREIRA",
+                 "PERM",
+                 "PERTH",
+                 "PESCARA",
+                 "PESHAWAR",
+                 "PETAH_TIKVA",
+                 "PETALING_JAYA",
+                 "PETROLINA",
+                 "PETROPOLIS",
+                 "PHILADELPHIA",
+                 "PHNOM_PENH",
+                 "PHOENIX",
+                 "PILAR",
+                 "PINDAMONHANGABA",
+                 "PIRACICABA",
+                 "PITESTI",
+                 "PITTSBURGH",
+                 "PIURA",
+                 "PLANO",
+                 "PLOIESTI",
+                 "PLOVDIV",
+                 "PLYMOUTH",
+                 "POCOS_DE CALDAS",
+                 "PODGORICA",
+                 "POLTAVA",
+                 "PONTA_GROSSA",
+                 "PONTIANAK",
+                 "POPAYAN",
+                 "PORT_AU PRINCE",
+                 "PORT_ELIZABETH",
+                 "PORT_HARCOURT",
+                 "PORT_LOUIS",
+                 "PORT_MONTT",
+                 "PORT_OF SPAIN",
+                 "PORT_SAID",
+                 "PORTLAND",
+                 "PORTO",
+                 "PORTO_ALEGRE",
+                 "PORTO_SEGURO",
+                 "PORTO_VELHO",
+                 "PORTOVIEJO",
+                 "POSADAS",
+                 "POUSO_ALEGRE",
+                 "POZNAN",
+                 "PRAGUE",
+                 "PRAIA_GRANDE",
+                 "PRESIDENTE_PRUDENTE",
+                 "PRETORIA",
+                 "PRISTINA",
+                 "PROVIDENCE",
+                 "PUCALLPA",
+                 "PUCHONG_BATU DUA BELAS",
+                 "PUEBLA_CITY",
+                 "PUNE",
+                 "QUEBEC",
+                 "QUEENS",
+                 "QUEIMADOS",
+                 "QUERETARO_CITY",
+                 "QUEZON_CITY",
+                 "QUILMES",
+                 "QUITO",
+                 "RABAT",
+                 "RAIPUR",
+                 "RAJKOT",
+                 "RAJSHAHI",
+                 "RALEIGH",
+                 "RAMAT_GAN",
+                 "RANCAGUA",
+                 "RANCHI",
+                 "RAS_AL KHAIMAH",
+                 "RAWALPINDI",
+                 "READING",
+                 "RECIFE",
+                 "REGINA",
+                 "RENNES",
+                 "RENO",
+                 "RESISTENCIA",
+                 "REYKJAVIK",
+                 "REYNOSA",
+                 "RIBEIRAO_DAS NEVES",
+                 "RIBEIRAO_PRETO",
+                 "RICHMOND",
+                 "RIGA",
+                 "RIO_BRANCO",
+                 "RIO_CLARO",
+                 "RIO_CUARTO",
+                 "RIO_DE JANEIRO",
+                 "RIO_DO SUL",
+                 "RIO_GALLEGOS",
+                 "RIO_GRANDE",
+                 "RISHON_LETSIYYON",
+                 "RIVERSIDE",
+                 "RIYADH",
+                 "RIZE",
+                 "ROCHESTER",
+                 "ROME",
+                 "RONDONOPOLIS",
+                 "ROSARIO",
+                 "ROSEAU",
+                 "ROSTOV_ON DON",
+                 "ROTTERDAM",
+                 "ROUEN",
+                 "ROUSSE",
+                 "RZESZOW",
+                 "SACRAMENTO",
+                 "SAGAR",
+                 "SAINT_PAUL",
+                 "SALE",
+                 "SALT_LAKE CITY",
+                 "SALTA",
+                 "SALTILLO",
+                 "SALVADOR",
+                 "SAMARA",
+                 "SAMARINDA",
+                 "SAMARKAND",
+                 "SAMSUN",
+                 "SAN_ANTONIO",
+                 "SAN_DIEGO",
+                 "SAN_FERNANDO",
+                 "SAN_FRANCISCO",
+                 "SAN_JOSE",
+                 "SAN_JOSE DEL MONTE",
+                 "SAN_JUAN",
+                 "SAN_JUSTO",
+                 "SAN_LUIS",
+                 "SAN_LUIS POTOSI CITY",
+                 "SAN_MIGUEL",
+                 "SAN_MIGUEL DE TUCUMAN",
+                 "SAN_PABLO CITY",
+                 "SAN_PEDRO",
+                 "SAN_PEDRO SULA",
+                 "SAN_SALVADOR",
+                 "SAN_SALVADOR DE JUJUY",
+                 "SANAA",
+                 "SANLIURFA",
+                 "SANTA_CRUZ",
+                 "SANTA_CRUZ DE TENERIFE",
+                 "SANTA_CRUZ DO SUL",
+                 "SANTA_FE",
+                 "SANTA_LUZIA",
+                 "SANTA_MARIA",
+                 "SANTA_MARTA",
+                 "SANTA_ROSA",
+                 "SANTAREM",
+                 "SANTIAGO",
+                 "SANTIAGO_DE CALI",
+                 "SANTIAGO_DE LOS CABALLEROS",
+                 "SANTO_ANDRE",
+                 "SANTO_DOMINGO",
+                 "SANTO_DOMINGO ESTE",
+                 "SANTOS",
+                 "SAO_BERNARDO DO CAMPO",
+                 "SAO_CARLOS",
+                 "SAO_GONCALO",
+                 "SAO_JOAO DE MERITI",
+                 "SAO_JOSE",
+                 "SAO_JOSE DO RIO PRETO",
+                 "SAO_JOSE DOS CAMPOS",
+                 "SAO_JOSE DOS PINHAIS",
+                 "SAO_LEOPOLDO",
+                 "SAO_LUIS",
+                 "SAO_PAULO",
+                 "SAO_VICENTE",
+                 "SARAJEVO",
+                 "SASKATOON",
+                 "SCARBOROUGH",
+                 "SEATTLE",
+                 "SEMARANG",
+                 "SEO_GU",
+                 "SEONGNAM_SI",
+                 "SEOUL",
+                 "SERRA",
+                 "SETE_LAGOAS",
+                 "SETIF",
+                 "SETUBAL",
+                 "SEVILLE",
+                 "SFAX",
+                 "SHAH_ALAM",
+                 "SHANGHAI",
+                 "SHARJAH",
+                 "SHEFFIELD",
+                 "SHENZHEN",
+                 "SHIMLA",
+                 "SIAULIAI",
+                 "SIBIU",
+                 "SIDOARJO",
+                 "SIKAR",
+                 "SILVER_SPRING",
+                 "SINOP",
+                 "SIVAS",
+                 "SKIKDA",
+                 "SKOPJE",
+                 "SLOUGH",
+                 "SOBRAL",
+                 "SOFIA",
+                 "SOROCABA",
+                 "SOUSSE",
+                 "SOUTH_TANGERANG",
+                 "SOUTHAMPTON",
+                 "SOUTHWARK",
+                 "SPLIT",
+                 "SPOKANE",
+                 "SPRING",
+                 "SPRINGFIELD",
+                 "ST_LOUIS",
+                 "ST_PETERSBURG",
+                 "STARA_ZAGORA",
+                 "STATEN_ISLAND",
+                 "STOCKHOLM",
+                 "STOCKTON",
+                 "STOKE_ON TRENT",
+                 "STRASBOURG",
+                 "STUTTGART",
+                 "SUMARE",
+                 "SURABAYA",
+                 "SURAKARTA",
+                 "SURAT",
+                 "SURREY",
+                 "SUWON",
+                 "SUZANO",
+                 "SYDNEY",
+                 "SZCZECIN",
+                 "SZEGED",
+                 "SZEKESFEHERVAR",
+                 "TABOAO_DA SERRA",
+                 "TACNA",
+                 "TACOMA",
+                 "TAGUIG",
+                 "TAICHUNG",
+                 "TAINAN_CITY",
+                 "TAIPEI",
+                 "TALAVERA",
+                 "TALCA",
+                 "TALLAHASSEE",
+                 "TALLINN",
+                 "TAMPA",
+                 "TAMPERE",
+                 "TAMPICO",
+                 "TANGERANG",
+                 "TANGIER",
+                 "TANTA",
+                 "TANZA",
+                 "TAOYUAN_DISTRICT",
+                 "TAPPAHANNOCK",
+                 "TARLAC_CITY",
+                 "TASHKENT",
+                 "TASIKMALAYA",
+                 "TATUI",
+                 "TAUBATE",
+                 "TBILISI",
+                 "TEGUCIGALPA",
+                 "TEHRAN",
+                 "TEIXEIRA_DE FREITAS",
+                 "TEKIRDAG",
+                 "TEL_AVIV",
+                 "TEMUCO",
+                 "TEPIC",
+                 "TERESINA",
+                 "TERNOPIL",
+                 "TERRASSA",
+                 "TETOUAN",
+                 "THANE",
+                 "THE_BRONX",
+                 "THE_HAGUE",
+                 "THESSALONIKI",
+                 "THIRUVANANTHAPURAM",
+                 "THRISSUR",
+                 "TIJUANA",
+                 "TIMISOARA",
+                 "TIRANA",
+                 "TLALNEPANTLA",
+                 "TLAXCALA_CITY",
+                 "TLEMCEN",
+                 "TOKAT_PROVINCE",
+                 "TOKYO",
+                 "TOLUCA",
+                 "TORONTO",
+                 "TORREON",
+                 "TOULOUSE",
+                 "TRABZON",
+                 "TRUJILLO",
+                 "TUBARAO",
+                 "TUCSON",
+                 "TUGUEGARAO_CITY",
+                 "TULSA",
+                 "TUNIS",
+                 "TUNJA",
+                 "TURIN",
+                 "TUXTLA_GUTIERREZ",
+                 "TUZLA",
+                 "UBERABA",
+                 "UBERLANDIA",
+                 "UFA",
+                 "ULAN_BATOR",
+                 "UMEDA",
+                 "URDANETA",
+                 "USAK",
+                 "VADODARA",
+                 "VALENCIA",
+                 "VALINHOS",
+                 "VALLADOLID",
+                 "VALLEDUPAR",
+                 "VALPARAISO",
+                 "VALPARAISO_DE GOIAS",
+                 "VAN",
+                 "VANCOUVER",
+                 "VARANASI",
+                 "VARGINHA",
+                 "VARNA",
+                 "VARZEA_PAULISTA",
+                 "VENUSTIANO_CARRANZA",
+                 "VERACRUZ",
+                 "VERONA",
+                 "VIAMAO",
+                 "VICTORIA",
+                 "VIENNA",
+                 "VIENTIANE",
+                 "VIGO",
+                 "VIJAYAWADA",
+                 "VILA_NOVA DE GAIA",
+                 "VILA_VELHA",
+                 "VILLA_BALLESTER",
+                 "VILLAVICENCIO",
+                 "VILNIUS",
+                 "VINA_DEL MAR",
+                 "VINNYTSIA",
+                 "VIRGINIA_BEACH",
+                 "VISAKHAPATNAM",
+                 "VITORIA",
+                 "VITORIA_DA CONQUISTA",
+                 "VITORIA_DE SANTO ANTAO",
+                 "VOLTA_REDONDA",
+                 "VORONEZH",
+                 "WARSAW",
+                 "WASHINGTON",
+                 "WELLINGTON",
+                 "WEST_PALM BEACH",
+                 "WICHITA",
+                 "WILLEMSTAD",
+                 "WILMINGTON",
+                 "WINDHOEK",
+                 "WINDSOR",
+                 "WINNIPEG",
+                 "WOLVERHAMPTON",
+                 "WOODBRIDGE",
+                 "WROCLAW",
+                 "WUPPERTAL",
+                 "XALAPA",
+                 "YALOVA",
+                 "YANGON",
+                 "YEKATERINBURG",
+                 "YEREVAN",
+                 "YOGYAKARTA",
+                 "YOKOHAMA",
+                 "YONGIN_SI",
+                 "ZABRZE",
+                 "ZAGAZIG",
+                 "ZAGREB",
+                 "ZAMBOANGA_CITY",
+                 "ZAPOPAN",
+                 "ZAPORIZHZHYA",
+                 "ZARAGOZA",
+                 "ZHONGLI_DISTRICT",
+                 "ZIELONA_GORA",
+                 "ZONGULDAK",
+                 "ZURICH"
+                ],
+                "type": "string"
+               },
+               "country": {
+                "description": "Country code (e.g., 'US', 'GB', 'DE') - ISO 3166-1 alpha-2",
+                "enum": [
+                 "US",
+                 "CA",
+                 "MX",
+                 "GB",
+                 "DE",
+                 "FR",
+                 "IT",
+                 "ES",
+                 "PL",
+                 "NL",
+                 "SE",
+                 "NO",
+                 "DK",
+                 "FI",
+                 "CH",
+                 "AT",
+                 "BE",
+                 "IE",
+                 "PT",
+                 "GR",
+                 "CZ",
+                 "HU",
+                 "RO",
+                 "BG",
+                 "SK",
+                 "SI",
+                 "HR",
+                 "EE",
+                 "LV",
+                 "LT",
+                 "LU",
+                 "MT",
+                 "CY",
+                 "IS",
+                 "LI",
+                 "MC",
+                 "SM",
+                 "VA",
+                 "JP",
+                 "KR",
+                 "CN",
+                 "HK",
+                 "TW",
+                 "SG",
+                 "AU",
+                 "NZ",
+                 "IN",
+                 "TH",
+                 "MY",
+                 "PH",
+                 "ID",
+                 "VN",
+                 "AF",
+                 "BD",
+                 "BN",
+                 "KH",
+                 "LA",
+                 "LK",
+                 "MM",
+                 "NP",
+                 "PK",
+                 "FJ",
+                 "PG",
+                 "AE",
+                 "SA",
+                 "IL",
+                 "TR",
+                 "IR",
+                 "IQ",
+                 "JO",
+                 "KW",
+                 "LB",
+                 "OM",
+                 "QA",
+                 "BH",
+                 "YE",
+                 "SY",
+                 "ZA",
+                 "EG",
+                 "MA",
+                 "NG",
+                 "KE",
+                 "DZ",
+                 "AO",
+                 "BW",
+                 "ET",
+                 "GH",
+                 "CI",
+                 "LY",
+                 "MZ",
+                 "RW",
+                 "SN",
+                 "TN",
+                 "UG",
+                 "ZM",
+                 "ZW",
+                 "TZ",
+                 "MU",
+                 "SC",
+                 "BR",
+                 "AR",
+                 "CL",
+                 "CO",
+                 "PE",
+                 "VE",
+                 "EC",
+                 "UY",
+                 "PY",
+                 "BO",
+                 "CR",
+                 "CU",
+                 "DO",
+                 "GT",
+                 "HN",
+                 "JM",
+                 "NI",
+                 "PA",
+                 "SV",
+                 "TT",
+                 "BB",
+                 "BZ",
+                 "GY",
+                 "SR",
+                 "RU",
+                 "UA",
+                 "BY",
+                 "KZ",
+                 "UZ",
+                 "AZ",
+                 "GE",
+                 "AM",
+                 "MD",
+                 "MK",
+                 "AL",
+                 "BA",
+                 "RS",
+                 "ME",
+                 "XK",
+                 "MN",
+                 "KG",
+                 "TJ",
+                 "TM"
+                ],
+                "type": "string"
+               },
+               "state": {
+                "description": "State code (e.g., 'NY', 'CA') - US states only",
+                "enum": [
+                 "AL",
+                 "AK",
+                 "AZ",
+                 "AR",
+                 "CA",
+                 "CO",
+                 "CT",
+                 "DE",
+                 "FL",
+                 "GA",
+                 "HI",
+                 "ID",
+                 "IL",
+                 "IN",
+                 "IA",
+                 "KS",
+                 "KY",
+                 "LA",
+                 "ME",
+                 "MD",
+                 "MA",
+                 "MI",
+                 "MN",
+                 "MS",
+                 "MO",
+                 "MT",
+                 "NE",
+                 "NV",
+                 "NH",
+                 "NJ",
+                 "NM",
+                 "NY",
+                 "NC",
+                 "ND",
+                 "OH",
+                 "OK",
+                 "OR",
+                 "PA",
+                 "RI",
+                 "SC",
+                 "SD",
+                 "TN",
+                 "TX",
+                 "UT",
+                 "VT",
+                 "VA",
+                 "WA",
+                 "WV",
+                 "WI",
+                 "WY",
+                 "DC",
+                 "PR",
+                 "GU",
+                 "VI"
+                ],
+                "type": "string"
+               }
+              },
+              "required": [
+               "country"
+              ],
+              "type": "object"
+             }
+            },
+            "required": [
+             "geolocation"
+            ],
+            "type": "object"
+           },
+           {
+            "additionalProperties": false,
+            "properties": {
+             "server": {
+              "description": "Proxy server URL",
+              "type": "string"
+             }
+            },
+            "required": [
+             "server"
+            ],
+            "type": "object"
+           },
+           {
+            "additionalProperties": false,
+            "properties": {
+             "id": {
+              "description": "Specific fixed IP identifier. Omit to use any active fixed IP owned by the org.",
+              "pattern": "^fixed:[A-Za-z0-9_-]{6,64}$",
+              "type": "string"
+             },
+             "type": {
+              "description": "Use Steel fixed IP proxies",
+              "enum": [
+               "fixed"
+              ],
+              "type": "string"
+             }
+            },
+            "required": [
+             "type"
+            ],
+            "type": "object"
+           }
+          ],
+          "description": "Array of proxy configurations with routing"
+         }
+        ],
+        "description": "Proxy configuration for the session. Can be a boolean or array of proxy configurations"
+       },
+       {}
+      ]
+     },
+     "userAgent": {
+      "description": "Custom user agent string for the browser session",
+      "type": "string"
+     }
+    },
+    "title": "createSessionRequest",
+    "type": "object"
+   },
+   "ErrorResponse": {
+    "additionalProperties": false,
+    "description": "An error response from the API",
+    "properties": {
+     "code": {
+      "description": "Stable machine-readable reason, e.g. 'budget_exceeded' or 'profile_not_ready'. Branch on this instead of parsing the message.",
+      "type": "string"
+     },
+     "context": {
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "keyword": {
+         "type": "string"
+        },
+        "message": {
+         "type": "string"
+        },
+        "params": {}
+       },
+       "required": [
+        "keyword",
+        "params",
+        "message"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "details": {
+      "additionalProperties": {},
+      "description": "Structured data about the error for the caller, e.g. `candidates` for credential_ambiguous. Never contains secret values.",
+      "type": "object"
+     },
+     "error": {
+      "type": "string"
+     },
+     "linkToDocs": {
+      "format": "uri",
+      "type": "string"
+     },
+     "message": {
+      "type": "string"
+     },
+     "param": {
+      "description": "The request field that caused the error, if any.",
+      "type": "string"
+     },
+     "retryAfterSeconds": {
+      "description": "Seconds to wait before retrying. Also sent as the Retry-After header.",
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "type": "integer"
+     },
+     "retryable": {
+      "description": "Whether the same request can succeed later without changes. False means fix the request or the account first.",
+      "type": "boolean"
+     },
+     "unlockUrl": {
+      "description": "Where a person turns on the refused feature, e.g. verifying the account. Pass it to your user.",
+      "format": "uri",
+      "type": "string"
+     }
+    },
+    "required": [
+     "message"
+    ],
+    "title": "errorResponse",
+    "type": "object"
+   },
+   "Profile": {
+    "additionalProperties": false,
+    "properties": {
+     "createdAt": {
+      "description": "The date and time when the profile was created",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+      "type": "string"
+     },
+     "credentialsConfig": {
+      "description": "The credentials configuration associated with the profile",
+      "nullable": true
+     },
+     "dimensions": {
+      "additionalProperties": false,
+      "description": "The dimensions associated with the profile",
+      "nullable": true,
+      "properties": {
+       "height": {
+        "type": "number"
+       },
+       "width": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "width",
+       "height"
+      ],
+      "type": "object"
+     },
+     "extensionIds": {
+      "description": "The extension IDs associated with the profile",
+      "items": {
+       "type": "string"
+      },
+      "nullable": true,
+      "type": "array"
+     },
+     "fingerprint": {
+      "additionalProperties": false,
+      "description": "The fingerprint associated with the profile",
+      "nullable": true,
+      "properties": {
+       "fingerprint": {
+        "additionalProperties": {},
+        "properties": {
+         "audioCodecs": {
+          "additionalProperties": {
+           "nullable": true,
+           "type": "string"
+          },
+          "type": "object"
+         },
+         "battery": {
+          "additionalProperties": {},
+          "nullable": true,
+          "properties": {
+           "charging": {
+            "nullable": true,
+            "type": "boolean"
+           },
+           "chargingTime": {
+            "nullable": true,
+            "type": "number"
+           },
+           "dischargingTime": {
+            "nullable": true,
+            "type": "number"
+           },
+           "level": {
+            "nullable": true,
+            "type": "number"
+           }
+          },
+          "required": [
+           "level",
+           "charging",
+           "chargingTime",
+           "dischargingTime"
+          ],
+          "type": "object"
+         },
+         "fonts": {
+          "items": {
+           "nullable": true,
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "mockWebRTC": {
+          "nullable": true,
+          "type": "boolean"
+         },
+         "multimediaDevices": {
+          "additionalProperties": {},
+          "properties": {
+           "micros": {
+            "items": {
+             "additionalProperties": {},
+             "properties": {
+              "deviceId": {
+               "nullable": true,
+               "type": "string"
+              },
+              "groupId": {
+               "nullable": true,
+               "type": "string"
+              },
+              "kind": {
+               "nullable": true,
+               "type": "string"
+              },
+              "label": {
+               "nullable": true,
+               "type": "string"
+              }
+             },
+             "required": [
+              "kind",
+              "label",
+              "groupId",
+              "deviceId"
+             ],
+             "type": "object"
+            },
+            "type": "array"
+           },
+           "speakers": {
+            "items": {
+             "additionalProperties": {},
+             "properties": {
+              "deviceId": {
+               "nullable": true,
+               "type": "string"
+              },
+              "groupId": {
+               "nullable": true,
+               "type": "string"
+              },
+              "kind": {
+               "nullable": true,
+               "type": "string"
+              },
+              "label": {
+               "nullable": true,
+               "type": "string"
+              }
+             },
+             "required": [
+              "kind",
+              "label",
+              "groupId",
+              "deviceId"
+             ],
+             "type": "object"
+            },
+            "type": "array"
+           },
+           "webcams": {
+            "items": {
+             "additionalProperties": {},
+             "properties": {
+              "deviceId": {
+               "nullable": true,
+               "type": "string"
+              },
+              "groupId": {
+               "nullable": true,
+               "type": "string"
+              },
+              "kind": {
+               "nullable": true,
+               "type": "string"
+              },
+              "label": {
+               "nullable": true,
+               "type": "string"
+              }
+             },
+             "required": [
+              "kind",
+              "label",
+              "groupId",
+              "deviceId"
+             ],
+             "type": "object"
+            },
+            "type": "array"
+           }
+          },
+          "required": [
+           "micros",
+           "webcams",
+           "speakers"
+          ],
+          "type": "object"
+         },
+         "navigator": {
+          "additionalProperties": {},
+          "properties": {
+           "appCodeName": {
+            "nullable": true,
+            "type": "string"
+           },
+           "appName": {
+            "nullable": true,
+            "type": "string"
+           },
+           "appVersion": {
+            "nullable": true,
+            "type": "string"
+           },
+           "deviceMemory": {
+            "nullable": true,
+            "type": "number"
+           },
+           "doNotTrack": {
+            "nullable": true,
+            "type": "string"
+           },
+           "extraProperties": {
+            "additionalProperties": {},
+            "properties": {
+             "globalPrivacyControl": {
+              "nullable": true,
+              "type": "boolean"
+             },
+             "installedApps": {
+              "items": {
+               "nullable": true,
+               "type": "string"
+              },
+              "type": "array"
+             },
+             "pdfViewerEnabled": {
+              "nullable": true,
+              "type": "boolean"
+             },
+             "vendorFlavors": {
+              "items": {
+               "nullable": true,
+               "type": "string"
+              },
+              "type": "array"
+             }
+            },
+            "required": [
+             "installedApps",
+             "vendorFlavors",
+             "pdfViewerEnabled",
+             "globalPrivacyControl"
+            ],
+            "type": "object"
+           },
+           "hardwareConcurrency": {
+            "nullable": true,
+            "type": "number"
+           },
+           "language": {
+            "nullable": true,
+            "type": "string"
+           },
+           "languages": {
+            "items": {
+             "nullable": true,
+             "type": "string"
+            },
+            "type": "array"
+           },
+           "maxTouchPoints": {
+            "nullable": true,
+            "type": "number"
+           },
+           "oscpu": {
+            "nullable": true,
+            "type": "string"
+           },
+           "platform": {
+            "nullable": true,
+            "type": "string"
+           },
+           "product": {
+            "nullable": true,
+            "type": "string"
+           },
+           "productSub": {
+            "nullable": true,
+            "type": "string"
+           },
+           "userAgent": {
+            "nullable": true,
+            "type": "string"
+           },
+           "userAgentData": {
+            "additionalProperties": {},
+            "properties": {
+             "brands": {
+              "items": {
+               "additionalProperties": {},
+               "properties": {
+                "brand": {
+                 "nullable": true,
+                 "type": "string"
+                },
+                "version": {
+                 "nullable": true,
+                 "type": "string"
+                }
+               },
+               "required": [
+                "brand",
+                "version"
+               ],
+               "type": "object"
+              },
+              "type": "array"
+             },
+             "mobile": {
+              "nullable": true,
+              "type": "boolean"
+             },
+             "platform": {
+              "nullable": true,
+              "type": "string"
+             }
+            },
+            "required": [
+             "brands",
+             "mobile",
+             "platform"
+            ],
+            "type": "object"
+           },
+           "vendor": {
+            "nullable": true,
+            "type": "string"
+           },
+           "vendorSub": {
+            "nullable": true,
+            "type": "string"
+           },
+           "webdriver": {
+            "nullable": true,
+            "type": "boolean"
+           }
+          },
+          "required": [
+           "oscpu",
+           "vendor",
+           "appName",
+           "product",
+           "language",
+           "platform",
+           "languages",
+           "userAgent",
+           "vendorSub",
+           "webdriver",
+           "appVersion",
+           "productSub",
+           "appCodeName",
+           "deviceMemory",
+           "hardwareConcurrency",
+           "userAgentData",
+           "maxTouchPoints",
+           "extraProperties"
+          ],
+          "type": "object"
+         },
+         "pluginsData": {
+          "additionalProperties": {},
+          "properties": {
+           "mimeTypes": {
+            "items": {
+             "nullable": true,
+             "type": "string"
+            },
+            "type": "array"
+           },
+           "plugins": {
+            "items": {
+             "additionalProperties": {},
+             "properties": {
+              "description": {
+               "nullable": true,
+               "type": "string"
+              },
+              "filename": {
+               "nullable": true,
+               "type": "string"
+              },
+              "mimeTypes": {
+               "items": {
+                "additionalProperties": {},
+                "properties": {
+                 "description": {
+                  "nullable": true,
+                  "type": "string"
+                 },
+                 "enabledPlugin": {
+                  "nullable": true,
+                  "type": "string"
+                 },
+                 "suffixes": {
+                  "nullable": true,
+                  "type": "string"
+                 },
+                 "type": {
+                  "nullable": true,
+                  "type": "string"
+                 }
+                },
+                "required": [
+                 "type",
+                 "suffixes",
+                 "description"
+                ],
+                "type": "object"
+               },
+               "type": "array"
+              },
+              "name": {
+               "nullable": true,
+               "type": "string"
+              }
+             },
+             "required": [
+              "name",
+              "filename",
+              "mimeTypes",
+              "description"
+             ],
+             "type": "object"
+            },
+            "type": "array"
+           }
+          },
+          "required": [
+           "plugins",
+           "mimeTypes"
+          ],
+          "type": "object"
+         },
+         "screen": {
+          "additionalProperties": {},
+          "properties": {
+           "availHeight": {
+            "nullable": true,
+            "type": "number"
+           },
+           "availLeft": {
+            "nullable": true,
+            "type": "number"
+           },
+           "availTop": {
+            "nullable": true,
+            "type": "number"
+           },
+           "availWidth": {
+            "nullable": true,
+            "type": "number"
+           },
+           "clientHeight": {
+            "nullable": true,
+            "type": "number"
+           },
+           "clientWidth": {
+            "nullable": true,
+            "type": "number"
+           },
+           "colorDepth": {
+            "nullable": true,
+            "type": "number"
+           },
+           "devicePixelRatio": {
+            "nullable": true,
+            "type": "number"
+           },
+           "hasHDR": {
+            "nullable": true,
+            "type": "boolean"
+           },
+           "height": {
+            "nullable": true,
+            "type": "number"
+           },
+           "innerHeight": {
+            "nullable": true,
+            "type": "number"
+           },
+           "innerWidth": {
+            "nullable": true,
+            "type": "number"
+           },
+           "outerHeight": {
+            "nullable": true,
+            "type": "number"
+           },
+           "outerWidth": {
+            "nullable": true,
+            "type": "number"
+           },
+           "pageXOffset": {
+            "nullable": true,
+            "type": "number"
+           },
+           "pageYOffset": {
+            "nullable": true,
+            "type": "number"
+           },
+           "pixelDepth": {
+            "nullable": true,
+            "type": "number"
+           },
+           "screenX": {
+            "nullable": true,
+            "type": "number"
+           },
+           "width": {
+            "nullable": true,
+            "type": "number"
+           }
+          },
+          "required": [
+           "width",
+           "height",
+           "hasHDR",
+           "screenX",
+           "availTop",
+           "availLeft",
+           "availWidth",
+           "colorDepth",
+           "innerWidth",
+           "outerWidth",
+           "pixelDepth",
+           "availHeight",
+           "clientWidth",
+           "innerHeight",
+           "outerHeight",
+           "pageXOffset",
+           "pageYOffset",
+           "clientHeight",
+           "devicePixelRatio"
+          ],
+          "type": "object"
+         },
+         "slim": {
+          "nullable": true,
+          "type": "boolean"
+         },
+         "videoCard": {
+          "additionalProperties": {},
+          "properties": {
+           "renderer": {
+            "nullable": true,
+            "type": "string"
+           },
+           "vendor": {
+            "nullable": true,
+            "type": "string"
+           }
+          },
+          "required": [
+           "vendor",
+           "renderer"
+          ],
+          "type": "object"
+         },
+         "videoCodecs": {
+          "additionalProperties": {
+           "nullable": true,
+           "type": "string"
+          },
+          "type": "object"
+         }
+        },
+        "required": [
+         "slim",
+         "fonts",
+         "screen",
+         "battery",
+         "navigator",
+         "videoCard",
+         "mockWebRTC",
+         "audioCodecs",
+         "pluginsData",
+         "videoCodecs",
+         "multimediaDevices"
+        ],
+        "type": "object"
+       },
+       "headers": {
+        "additionalProperties": {},
+        "properties": {
+         "accept": {
+          "nullable": true,
+          "type": "string"
+         },
+         "accept-encoding": {
+          "nullable": true,
+          "type": "string"
+         },
+         "accept-language": {
+          "nullable": true,
+          "type": "string"
+         },
+         "dnt": {
+          "nullable": true,
+          "type": "string"
+         },
+         "sec-ch-ua": {
+          "nullable": true,
+          "type": "string"
+         },
+         "sec-ch-ua-mobile": {
+          "nullable": true,
+          "type": "string"
+         },
+         "sec-ch-ua-platform": {
+          "nullable": true,
+          "type": "string"
+         },
+         "sec-fetch-dest": {
+          "nullable": true,
+          "type": "string"
+         },
+         "sec-fetch-mode": {
+          "nullable": true,
+          "type": "string"
+         },
+         "sec-fetch-site": {
+          "nullable": true,
+          "type": "string"
+         },
+         "sec-fetch-user": {
+          "nullable": true,
+          "type": "string"
+         },
+         "upgrade-insecure-requests": {
+          "nullable": true,
+          "type": "string"
+         },
+         "user-agent": {
+          "nullable": true,
+          "type": "string"
+         }
+        },
+        "required": [
+         "user-agent"
+        ],
+        "type": "object"
+       }
+      },
+      "required": [
+       "headers",
+       "fingerprint"
+      ],
+      "type": "object"
+     },
+     "id": {
+      "description": "The unique identifier for the profile",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+     },
+     "projectId": {
+      "description": "The project ID associated with the profile",
+      "format": "uuid",
+      "nullable": true,
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+     },
+     "sourceSessionId": {
+      "description": "The last session ID associated with the profile",
+      "format": "uuid",
+      "nullable": true,
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+     },
+     "status": {
+      "description": "The status of the profile",
+      "enum": [
+       "UPLOADING",
+       "READY",
+       "FAILED",
+       "DELETING",
+       "DELETED"
+      ],
+      "type": "string"
+     },
+     "updatedAt": {
+      "description": "The date and time when the profile was last updated",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+      "type": "string"
+     },
+     "useProxyConfig": {
+      "description": "The proxy configuration associated with the profile",
+      "nullable": true
+     },
+     "userAgent": {
+      "description": "The user agent associated with the profile",
+      "nullable": true,
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "projectId",
+     "createdAt",
+     "updatedAt",
+     "sourceSessionId",
+     "fingerprint",
+     "userAgent",
+     "dimensions",
+     "status",
+     "useProxyConfig",
+     "extensionIds",
+     "credentialsConfig"
+    ],
+    "title": "profile",
+    "type": "object"
+   },
+   "ProfileListResponse": {
+    "additionalProperties": false,
+    "properties": {
+     "count": {
+      "description": "The total number of profiles",
+      "minimum": 0,
+      "type": "number"
+     },
+     "profiles": {
+      "description": "The list of profiles",
+      "items": {
+       "additionalProperties": false,
+       "properties": {
+        "createdAt": {
+         "description": "The date and time when the profile was created",
+         "format": "date-time",
+         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+         "type": "string"
+        },
+        "credentialsConfig": {
+         "description": "The credentials configuration associated with the profile",
+         "nullable": true
+        },
+        "dimensions": {
+         "additionalProperties": false,
+         "description": "The dimensions associated with the profile",
+         "nullable": true,
+         "properties": {
+          "height": {
+           "type": "number"
+          },
+          "width": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "width",
+          "height"
+         ],
+         "type": "object"
+        },
+        "extensionIds": {
+         "description": "The extension IDs associated with the profile",
+         "items": {
+          "type": "string"
+         },
+         "nullable": true,
+         "type": "array"
+        },
+        "fingerprint": {
+         "additionalProperties": false,
+         "description": "The fingerprint associated with the profile",
+         "nullable": true,
+         "properties": {
+          "fingerprint": {
+           "additionalProperties": {},
+           "properties": {
+            "audioCodecs": {
+             "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+             },
+             "type": "object"
+            },
+            "battery": {
+             "additionalProperties": {},
+             "nullable": true,
+             "properties": {
+              "charging": {
+               "nullable": true,
+               "type": "boolean"
+              },
+              "chargingTime": {
+               "nullable": true,
+               "type": "number"
+              },
+              "dischargingTime": {
+               "nullable": true,
+               "type": "number"
+              },
+              "level": {
+               "nullable": true,
+               "type": "number"
+              }
+             },
+             "required": [
+              "level",
+              "charging",
+              "chargingTime",
+              "dischargingTime"
+             ],
+             "type": "object"
+            },
+            "fonts": {
+             "items": {
+              "nullable": true,
+              "type": "string"
+             },
+             "type": "array"
+            },
+            "mockWebRTC": {
+             "nullable": true,
+             "type": "boolean"
+            },
+            "multimediaDevices": {
+             "additionalProperties": {},
+             "properties": {
+              "micros": {
+               "items": {
+                "additionalProperties": {},
+                "properties": {
+                 "deviceId": {
+                  "nullable": true,
+                  "type": "string"
+                 },
+                 "groupId": {
+                  "nullable": true,
+                  "type": "string"
+                 },
+                 "kind": {
+                  "nullable": true,
+                  "type": "string"
+                 },
+                 "label": {
+                  "nullable": true,
+                  "type": "string"
+                 }
+                },
+                "required": [
+                 "kind",
+                 "label",
+                 "groupId",
+                 "deviceId"
+                ],
+                "type": "object"
+               },
+               "type": "array"
+              },
+              "speakers": {
+               "items": {
+                "additionalProperties": {},
+                "properties": {
+                 "deviceId": {
+                  "nullable": true,
+                  "type": "string"
+                 },
+                 "groupId": {
+                  "nullable": true,
+                  "type": "string"
+                 },
+                 "kind": {
+                  "nullable": true,
+                  "type": "string"
+                 },
+                 "label": {
+                  "nullable": true,
+                  "type": "string"
+                 }
+                },
+                "required": [
+                 "kind",
+                 "label",
+                 "groupId",
+                 "deviceId"
+                ],
+                "type": "object"
+               },
+               "type": "array"
+              },
+              "webcams": {
+               "items": {
+                "additionalProperties": {},
+                "properties": {
+                 "deviceId": {
+                  "nullable": true,
+                  "type": "string"
+                 },
+                 "groupId": {
+                  "nullable": true,
+                  "type": "string"
+                 },
+                 "kind": {
+                  "nullable": true,
+                  "type": "string"
+                 },
+                 "label": {
+                  "nullable": true,
+                  "type": "string"
+                 }
+                },
+                "required": [
+                 "kind",
+                 "label",
+                 "groupId",
+                 "deviceId"
+                ],
+                "type": "object"
+               },
+               "type": "array"
+              }
+             },
+             "required": [
+              "micros",
+              "webcams",
+              "speakers"
+             ],
+             "type": "object"
+            },
+            "navigator": {
+             "additionalProperties": {},
+             "properties": {
+              "appCodeName": {
+               "nullable": true,
+               "type": "string"
+              },
+              "appName": {
+               "nullable": true,
+               "type": "string"
+              },
+              "appVersion": {
+               "nullable": true,
+               "type": "string"
+              },
+              "deviceMemory": {
+               "nullable": true,
+               "type": "number"
+              },
+              "doNotTrack": {
+               "nullable": true,
+               "type": "string"
+              },
+              "extraProperties": {
+               "additionalProperties": {},
+               "properties": {
+                "globalPrivacyControl": {
+                 "nullable": true,
+                 "type": "boolean"
+                },
+                "installedApps": {
+                 "items": {
+                  "nullable": true,
+                  "type": "string"
+                 },
+                 "type": "array"
+                },
+                "pdfViewerEnabled": {
+                 "nullable": true,
+                 "type": "boolean"
+                },
+                "vendorFlavors": {
+                 "items": {
+                  "nullable": true,
+                  "type": "string"
+                 },
+                 "type": "array"
+                }
+               },
+               "required": [
+                "installedApps",
+                "vendorFlavors",
+                "pdfViewerEnabled",
+                "globalPrivacyControl"
+               ],
+               "type": "object"
+              },
+              "hardwareConcurrency": {
+               "nullable": true,
+               "type": "number"
+              },
+              "language": {
+               "nullable": true,
+               "type": "string"
+              },
+              "languages": {
+               "items": {
+                "nullable": true,
+                "type": "string"
+               },
+               "type": "array"
+              },
+              "maxTouchPoints": {
+               "nullable": true,
+               "type": "number"
+              },
+              "oscpu": {
+               "nullable": true,
+               "type": "string"
+              },
+              "platform": {
+               "nullable": true,
+               "type": "string"
+              },
+              "product": {
+               "nullable": true,
+               "type": "string"
+              },
+              "productSub": {
+               "nullable": true,
+               "type": "string"
+              },
+              "userAgent": {
+               "nullable": true,
+               "type": "string"
+              },
+              "userAgentData": {
+               "additionalProperties": {},
+               "properties": {
+                "brands": {
+                 "items": {
+                  "additionalProperties": {},
+                  "properties": {
+                   "brand": {
+                    "nullable": true,
+                    "type": "string"
+                   },
+                   "version": {
+                    "nullable": true,
+                    "type": "string"
+                   }
+                  },
+                  "required": [
+                   "brand",
+                   "version"
+                  ],
+                  "type": "object"
+                 },
+                 "type": "array"
+                },
+                "mobile": {
+                 "nullable": true,
+                 "type": "boolean"
+                },
+                "platform": {
+                 "nullable": true,
+                 "type": "string"
+                }
+               },
+               "required": [
+                "brands",
+                "mobile",
+                "platform"
+               ],
+               "type": "object"
+              },
+              "vendor": {
+               "nullable": true,
+               "type": "string"
+              },
+              "vendorSub": {
+               "nullable": true,
+               "type": "string"
+              },
+              "webdriver": {
+               "nullable": true,
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "oscpu",
+              "vendor",
+              "appName",
+              "product",
+              "language",
+              "platform",
+              "languages",
+              "userAgent",
+              "vendorSub",
+              "webdriver",
+              "appVersion",
+              "productSub",
+              "appCodeName",
+              "deviceMemory",
+              "hardwareConcurrency",
+              "userAgentData",
+              "maxTouchPoints",
+              "extraProperties"
+             ],
+             "type": "object"
+            },
+            "pluginsData": {
+             "additionalProperties": {},
+             "properties": {
+              "mimeTypes": {
+               "items": {
+                "nullable": true,
+                "type": "string"
+               },
+               "type": "array"
+              },
+              "plugins": {
+               "items": {
+                "additionalProperties": {},
+                "properties": {
+                 "description": {
+                  "nullable": true,
+                  "type": "string"
+                 },
+                 "filename": {
+                  "nullable": true,
+                  "type": "string"
+                 },
+                 "mimeTypes": {
+                  "items": {
+                   "additionalProperties": {},
+                   "properties": {
+                    "description": {
+                     "nullable": true,
+                     "type": "string"
+                    },
+                    "enabledPlugin": {
+                     "nullable": true,
+                     "type": "string"
+                    },
+                    "suffixes": {
+                     "nullable": true,
+                     "type": "string"
+                    },
+                    "type": {
+                     "nullable": true,
+                     "type": "string"
+                    }
+                   },
+                   "required": [
+                    "type",
+                    "suffixes",
+                    "description"
+                   ],
+                   "type": "object"
+                  },
+                  "type": "array"
+                 },
+                 "name": {
+                  "nullable": true,
+                  "type": "string"
+                 }
+                },
+                "required": [
+                 "name",
+                 "filename",
+                 "mimeTypes",
+                 "description"
+                ],
+                "type": "object"
+               },
+               "type": "array"
+              }
+             },
+             "required": [
+              "plugins",
+              "mimeTypes"
+             ],
+             "type": "object"
+            },
+            "screen": {
+             "additionalProperties": {},
+             "properties": {
+              "availHeight": {
+               "nullable": true,
+               "type": "number"
+              },
+              "availLeft": {
+               "nullable": true,
+               "type": "number"
+              },
+              "availTop": {
+               "nullable": true,
+               "type": "number"
+              },
+              "availWidth": {
+               "nullable": true,
+               "type": "number"
+              },
+              "clientHeight": {
+               "nullable": true,
+               "type": "number"
+              },
+              "clientWidth": {
+               "nullable": true,
+               "type": "number"
+              },
+              "colorDepth": {
+               "nullable": true,
+               "type": "number"
+              },
+              "devicePixelRatio": {
+               "nullable": true,
+               "type": "number"
+              },
+              "hasHDR": {
+               "nullable": true,
+               "type": "boolean"
+              },
+              "height": {
+               "nullable": true,
+               "type": "number"
+              },
+              "innerHeight": {
+               "nullable": true,
+               "type": "number"
+              },
+              "innerWidth": {
+               "nullable": true,
+               "type": "number"
+              },
+              "outerHeight": {
+               "nullable": true,
+               "type": "number"
+              },
+              "outerWidth": {
+               "nullable": true,
+               "type": "number"
+              },
+              "pageXOffset": {
+               "nullable": true,
+               "type": "number"
+              },
+              "pageYOffset": {
+               "nullable": true,
+               "type": "number"
+              },
+              "pixelDepth": {
+               "nullable": true,
+               "type": "number"
+              },
+              "screenX": {
+               "nullable": true,
+               "type": "number"
+              },
+              "width": {
+               "nullable": true,
+               "type": "number"
+              }
+             },
+             "required": [
+              "width",
+              "height",
+              "hasHDR",
+              "screenX",
+              "availTop",
+              "availLeft",
+              "availWidth",
+              "colorDepth",
+              "innerWidth",
+              "outerWidth",
+              "pixelDepth",
+              "availHeight",
+              "clientWidth",
+              "innerHeight",
+              "outerHeight",
+              "pageXOffset",
+              "pageYOffset",
+              "clientHeight",
+              "devicePixelRatio"
+             ],
+             "type": "object"
+            },
+            "slim": {
+             "nullable": true,
+             "type": "boolean"
+            },
+            "videoCard": {
+             "additionalProperties": {},
+             "properties": {
+              "renderer": {
+               "nullable": true,
+               "type": "string"
+              },
+              "vendor": {
+               "nullable": true,
+               "type": "string"
+              }
+             },
+             "required": [
+              "vendor",
+              "renderer"
+             ],
+             "type": "object"
+            },
+            "videoCodecs": {
+             "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+             },
+             "type": "object"
+            }
+           },
+           "required": [
+            "slim",
+            "fonts",
+            "screen",
+            "battery",
+            "navigator",
+            "videoCard",
+            "mockWebRTC",
+            "audioCodecs",
+            "pluginsData",
+            "videoCodecs",
+            "multimediaDevices"
+           ],
+           "type": "object"
+          },
+          "headers": {
+           "additionalProperties": {},
+           "properties": {
+            "accept": {
+             "nullable": true,
+             "type": "string"
+            },
+            "accept-encoding": {
+             "nullable": true,
+             "type": "string"
+            },
+            "accept-language": {
+             "nullable": true,
+             "type": "string"
+            },
+            "dnt": {
+             "nullable": true,
+             "type": "string"
+            },
+            "sec-ch-ua": {
+             "nullable": true,
+             "type": "string"
+            },
+            "sec-ch-ua-mobile": {
+             "nullable": true,
+             "type": "string"
+            },
+            "sec-ch-ua-platform": {
+             "nullable": true,
+             "type": "string"
+            },
+            "sec-fetch-dest": {
+             "nullable": true,
+             "type": "string"
+            },
+            "sec-fetch-mode": {
+             "nullable": true,
+             "type": "string"
+            },
+            "sec-fetch-site": {
+             "nullable": true,
+             "type": "string"
+            },
+            "sec-fetch-user": {
+             "nullable": true,
+             "type": "string"
+            },
+            "upgrade-insecure-requests": {
+             "nullable": true,
+             "type": "string"
+            },
+            "user-agent": {
+             "nullable": true,
+             "type": "string"
+            }
+           },
+           "required": [
+            "user-agent"
+           ],
+           "type": "object"
+          }
+         },
+         "required": [
+          "headers",
+          "fingerprint"
+         ],
+         "type": "object"
+        },
+        "id": {
+         "description": "The unique identifier for the profile",
+         "format": "uuid",
+         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+         "type": "string"
+        },
+        "projectId": {
+         "description": "The project ID associated with the profile",
+         "format": "uuid",
+         "nullable": true,
+         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+         "type": "string"
+        },
+        "sourceSessionId": {
+         "description": "The last session ID associated with the profile",
+         "format": "uuid",
+         "nullable": true,
+         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+         "type": "string"
+        },
+        "status": {
+         "description": "The status of the profile",
+         "enum": [
+          "UPLOADING",
+          "READY",
+          "FAILED",
+          "DELETING",
+          "DELETED"
+         ],
+         "type": "string"
+        },
+        "updatedAt": {
+         "description": "The date and time when the profile was last updated",
+         "format": "date-time",
+         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+         "type": "string"
+        },
+        "useProxyConfig": {
+         "description": "The proxy configuration associated with the profile",
+         "nullable": true
+        },
+        "userAgent": {
+         "description": "The user agent associated with the profile",
+         "nullable": true,
+         "type": "string"
+        }
+       },
+       "required": [
+        "id",
+        "projectId",
+        "createdAt",
+        "updatedAt",
+        "sourceSessionId",
+        "fingerprint",
+        "userAgent",
+        "dimensions",
+        "status",
+        "useProxyConfig",
+        "extensionIds",
+        "credentialsConfig"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     }
+    },
+    "required": [
+     "profiles",
+     "count"
+    ],
+    "title": "profileListResponse",
+    "type": "object"
+   },
+   "ReleaseSessionResponse": {
+    "additionalProperties": false,
+    "description": "Response for releasing a single session.",
+    "properties": {
+     "message": {
+      "description": "Details about the outcome of the release operation",
+      "type": "string"
+     },
+     "success": {
+      "description": "Indicates if the session was successfully released",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "success",
+     "message"
+    ],
+    "title": "releaseSessionResponse",
+    "type": "object"
+   },
+   "SessionResponse": {
+    "additionalProperties": false,
+    "description": "Represents the data structure for a browser session, including its configuration and status.",
+    "properties": {
+     "browserMode": {
+      "description": "Browser mode used for this session.",
+      "enum": [
+       "stealth",
+       "standard",
+       "unknown"
+      ],
+      "type": "string"
+     },
+     "createdAt": {
+      "description": "Timestamp when the session started",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+      "type": "string"
+     },
+     "creditsUsed": {
+      "description": "Amount of credits consumed by the session",
+      "maximum": 9007199254740991,
+      "minimum": -9007199254740991,
+      "type": "integer"
+     },
+     "debugConfig": {
+      "additionalProperties": false,
+      "description": "Configuration for the debug URL and session viewer. Controls interaction capabilities and cursor visibility.",
+      "properties": {
+       "interactive": {
+        "default": true,
+        "description": "Whether interaction is allowed via the debug URL viewer. When false, the session viewer is view-only.",
+        "type": "boolean"
+       },
+       "systemCursor": {
+        "default": true,
+        "description": "Whether the OS-level mouse cursor is shown in the WebRTC stream (headful mode only).",
+        "type": "boolean"
+       }
+      },
+      "type": "object"
+     },
+     "debugUrl": {
+      "description": "URL for debugging the session",
+      "type": "string"
+     },
+     "deviceConfig": {
+      "additionalProperties": false,
+      "description": "Device configuration for the session",
+      "properties": {
+       "device": {
+        "default": "desktop",
+        "enum": [
+         "desktop",
+         "mobile"
+        ],
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "dimensions": {
+      "additionalProperties": false,
+      "description": "Viewport and browser window dimensions for the session",
+      "properties": {
+       "height": {
+        "description": "Height of the browser window",
+        "maximum": 9007199254740991,
+        "minimum": -9007199254740991,
+        "type": "integer"
+       },
+       "width": {
+        "description": "Width of the browser window",
+        "maximum": 9007199254740991,
+        "minimum": -9007199254740991,
+        "type": "integer"
+       }
+      },
+      "required": [
+       "width",
+       "height"
+      ],
+      "type": "object"
+     },
+     "duration": {
+      "description": "Duration of the session in milliseconds",
+      "maximum": 9007199254740991,
+      "minimum": -9007199254740991,
+      "type": "integer"
+     },
+     "eventCount": {
+      "description": "Number of events processed in the session",
+      "maximum": 9007199254740991,
+      "minimum": -9007199254740991,
+      "type": "integer"
+     },
+     "fullscreen": {
+      "description": "Launch the browser in fullscreen mode, covering the full screen with no Chrome UI.",
+      "type": "boolean"
+     },
+     "headless": {
+      "default": false,
+      "description": "Indicates if the session is headless or headful",
+      "type": "boolean"
+     },
+     "id": {
+      "description": "Unique identifier for the session",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+     },
+     "inactivityTimeout": {
+      "description": "Inactivity timeout in milliseconds, if one was set when the session was created",
+      "maximum": 9007199254740991,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "isSelenium": {
+      "description": "Indicates if Selenium is used in the session",
+      "type": "boolean"
+     },
+     "metadata": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "Customer-defined flat metadata. Values are always strings: numbers and booleans sent on write come back in their string form.",
+      "type": "object"
+     },
+     "optimizeBandwidth": {
+      "additionalProperties": false,
+      "description": "Bandwidth optimizations that were applied to the session.",
+      "properties": {
+       "blockHosts": {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       "blockImages": {
+        "type": "boolean"
+       },
+       "blockMedia": {
+        "type": "boolean"
+       },
+       "blockStylesheets": {
+        "type": "boolean"
+       },
+       "blockUrlPatterns": {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       }
+      },
+      "type": "object"
+     },
+     "persistProfile": {
+      "description": "This flag will persist the profile for the session.",
+      "type": "boolean"
+     },
+     "profileId": {
+      "description": "The ID of the profile associated with the session",
+      "format": "uuid",
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+     },
+     "projectId": {
+      "description": "The project associated with the session",
+      "format": "uuid",
+      "nullable": true,
+      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+      "type": "string"
+     },
+     "proxyBytesUsed": {
+      "description": "Amount of data transmitted through the proxy",
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "type": "integer"
+     },
+     "proxySource": {
+      "description": "Source of the proxy used for the session",
+      "enum": [
+       "steel",
+       "external"
+      ],
+      "nullable": true,
+      "type": "string"
+     },
+     "region": {
+      "description": "The region where the session was created.",
+      "type": "string"
+     },
+     "releaseReason": {
+      "description": "Why the session reached a terminal state. Null while the session is live, or when the reason is unknown (e.g. sessions created before this was tracked). One of: user_requested (released via the API/SDK), timeout (hard `timeout` elapsed), inactivity_timeout (no activity for the configured window), creation_timeout (never started in time), startup_failed (could not be dispatched), browser_closed (the browser or agent closed itself \u2014 not a crash), browser_crashed (the browser crashed or its machine became unresponsive).",
+      "enum": [
+       "user_requested",
+       "timeout",
+       "inactivity_timeout",
+       "creation_timeout",
+       "startup_failed",
+       "browser_closed",
+       "browser_crashed"
+      ],
+      "nullable": true,
+      "type": "string"
+     },
+     "sessionViewerUrl": {
+      "description": "URL to view session details",
+      "type": "string"
+     },
+     "signals": {
+      "description": "Signals observed during the session. Filled in within a few seconds after the session ends, and empty until then. An empty list does not mean nothing happened: detection is heuristic and coverage is incomplete.",
+      "items": {
+       "enum": [
+        "captcha_encountered",
+        "proxy_connection_failed",
+        "session_timeout_exceeded",
+        "bot_detection_triggered",
+        "context_restored"
+       ],
+       "type": "string"
+      },
+      "type": "array"
+     },
+     "solveCaptcha": {
+      "description": "Indicates if captcha solving is enabled",
+      "type": "boolean"
+     },
+     "status": {
+      "description": "Status of the session",
+      "enum": [
+       "live",
+       "released",
+       "failed"
+      ],
+      "type": "string"
+     },
+     "stealthConfig": {
+      "additionalProperties": false,
+      "description": "Stealth configuration for the session",
+      "properties": {
+       "autoCaptchaSolving": {
+        "description": "When true, captchas will be automatically solved when detected. When false, use the solve endpoints to manually initiate solving.",
+        "type": "boolean"
+       },
+       "humanizeInteractions": {
+        "description": "This flag will make the browser act more human-like by moving the mouse in a more natural way",
+        "type": "boolean"
+       },
+       "skipFingerprintInjection": {
+        "description": "This flag will skip the fingerprint generation for the session.",
+        "type": "boolean"
+       }
+      },
+      "type": "object"
+     },
+     "timeout": {
+      "description": "Session timeout duration in milliseconds",
+      "maximum": 9007199254740991,
+      "minimum": -9007199254740991,
+      "type": "integer"
+     },
+     "userAgent": {
+      "description": "User agent string used in the session",
+      "type": "string"
+     },
+     "websocketUrl": {
+      "description": "URL for the session's WebSocket connection",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "signals",
+     "createdAt",
+     "status",
+     "duration",
+     "eventCount",
+     "timeout",
+     "dimensions",
+     "creditsUsed",
+     "websocketUrl",
+     "debugUrl",
+     "sessionViewerUrl",
+     "proxySource",
+     "proxyBytesUsed",
+     "optimizeBandwidth",
+     "browserMode"
+    ],
+    "title": "sessionResponse",
+    "type": "object",
+    "x-steel-sdk": {
+     "model": "sessions.session"
+    }
+   },
+   "SessionsResponse": {
+    "additionalProperties": false,
+    "description": "Response containing a list of browser sessions with pagination details.",
+    "properties": {
+     "nextCursor": {
+      "description": "Cursor for the next page of results. Null if no more pages.",
+      "nullable": true,
+      "type": "string"
+     },
+     "sessions": {
+      "description": "List of browser sessions",
+      "items": {
+       "additionalProperties": false,
+       "description": "Represents the data structure for a browser session, including its configuration and status.",
+       "properties": {
+        "browserMode": {
+         "description": "Browser mode used for this session.",
+         "enum": [
+          "stealth",
+          "standard",
+          "unknown"
+         ],
+         "type": "string"
+        },
+        "createdAt": {
+         "description": "Timestamp when the session started",
+         "format": "date-time",
+         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+         "type": "string"
+        },
+        "creditsUsed": {
+         "description": "Amount of credits consumed by the session",
+         "maximum": 9007199254740991,
+         "minimum": -9007199254740991,
+         "type": "integer"
+        },
+        "debugConfig": {
+         "additionalProperties": false,
+         "description": "Configuration for the debug URL and session viewer. Controls interaction capabilities and cursor visibility.",
+         "properties": {
+          "interactive": {
+           "default": true,
+           "description": "Whether interaction is allowed via the debug URL viewer. When false, the session viewer is view-only.",
+           "type": "boolean"
+          },
+          "systemCursor": {
+           "default": true,
+           "description": "Whether the OS-level mouse cursor is shown in the WebRTC stream (headful mode only).",
+           "type": "boolean"
+          }
+         },
+         "type": "object"
+        },
+        "debugUrl": {
+         "description": "URL for debugging the session",
+         "type": "string"
+        },
+        "deviceConfig": {
+         "additionalProperties": false,
+         "description": "Device configuration for the session",
+         "properties": {
+          "device": {
+           "default": "desktop",
+           "enum": [
+            "desktop",
+            "mobile"
+           ],
+           "type": "string"
+          }
+         },
+         "type": "object"
+        },
+        "dimensions": {
+         "additionalProperties": false,
+         "description": "Viewport and browser window dimensions for the session",
+         "properties": {
+          "height": {
+           "description": "Height of the browser window",
+           "maximum": 9007199254740991,
+           "minimum": -9007199254740991,
+           "type": "integer"
+          },
+          "width": {
+           "description": "Width of the browser window",
+           "maximum": 9007199254740991,
+           "minimum": -9007199254740991,
+           "type": "integer"
+          }
+         },
+         "required": [
+          "width",
+          "height"
+         ],
+         "type": "object"
+        },
+        "duration": {
+         "description": "Duration of the session in milliseconds",
+         "maximum": 9007199254740991,
+         "minimum": -9007199254740991,
+         "type": "integer"
+        },
+        "eventCount": {
+         "description": "Number of events processed in the session",
+         "maximum": 9007199254740991,
+         "minimum": -9007199254740991,
+         "type": "integer"
+        },
+        "fullscreen": {
+         "description": "Launch the browser in fullscreen mode, covering the full screen with no Chrome UI.",
+         "type": "boolean"
+        },
+        "headless": {
+         "default": false,
+         "description": "Indicates if the session is headless or headful",
+         "type": "boolean"
+        },
+        "id": {
+         "description": "Unique identifier for the session",
+         "format": "uuid",
+         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+         "type": "string"
+        },
+        "inactivityTimeout": {
+         "description": "Inactivity timeout in milliseconds, if one was set when the session was created",
+         "maximum": 9007199254740991,
+         "minimum": 1,
+         "type": "integer"
+        },
+        "isSelenium": {
+         "description": "Indicates if Selenium is used in the session",
+         "type": "boolean"
+        },
+        "metadata": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "description": "Customer-defined flat metadata. Values are always strings: numbers and booleans sent on write come back in their string form.",
+         "type": "object"
+        },
+        "optimizeBandwidth": {
+         "additionalProperties": false,
+         "description": "Bandwidth optimizations that were applied to the session.",
+         "properties": {
+          "blockHosts": {
+           "items": {
+            "type": "string"
+           },
+           "type": "array"
+          },
+          "blockImages": {
+           "type": "boolean"
+          },
+          "blockMedia": {
+           "type": "boolean"
+          },
+          "blockStylesheets": {
+           "type": "boolean"
+          },
+          "blockUrlPatterns": {
+           "items": {
+            "type": "string"
+           },
+           "type": "array"
+          }
+         },
+         "type": "object"
+        },
+        "persistProfile": {
+         "description": "This flag will persist the profile for the session.",
+         "type": "boolean"
+        },
+        "profileId": {
+         "description": "The ID of the profile associated with the session",
+         "format": "uuid",
+         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+         "type": "string"
+        },
+        "projectId": {
+         "description": "The project associated with the session",
+         "format": "uuid",
+         "nullable": true,
+         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+         "type": "string"
+        },
+        "proxyBytesUsed": {
+         "description": "Amount of data transmitted through the proxy",
+         "maximum": 9007199254740991,
+         "minimum": 0,
+         "type": "integer"
+        },
+        "proxySource": {
+         "description": "Source of the proxy used for the session",
+         "enum": [
+          "steel",
+          "external"
+         ],
+         "nullable": true,
+         "type": "string"
+        },
+        "region": {
+         "description": "The region where the session was created.",
+         "type": "string"
+        },
+        "releaseReason": {
+         "description": "Why the session reached a terminal state. Null while the session is live, or when the reason is unknown (e.g. sessions created before this was tracked). One of: user_requested (released via the API/SDK), timeout (hard `timeout` elapsed), inactivity_timeout (no activity for the configured window), creation_timeout (never started in time), startup_failed (could not be dispatched), browser_closed (the browser or agent closed itself \u2014 not a crash), browser_crashed (the browser crashed or its machine became unresponsive).",
+         "enum": [
+          "user_requested",
+          "timeout",
+          "inactivity_timeout",
+          "creation_timeout",
+          "startup_failed",
+          "browser_closed",
+          "browser_crashed"
+         ],
+         "nullable": true,
+         "type": "string"
+        },
+        "sessionViewerUrl": {
+         "description": "URL to view session details",
+         "type": "string"
+        },
+        "signals": {
+         "description": "Signals observed during the session. Filled in within a few seconds after the session ends, and empty until then. An empty list does not mean nothing happened: detection is heuristic and coverage is incomplete.",
+         "items": {
+          "enum": [
+           "captcha_encountered",
+           "proxy_connection_failed",
+           "session_timeout_exceeded",
+           "bot_detection_triggered",
+           "context_restored"
+          ],
+          "type": "string"
+         },
+         "type": "array"
+        },
+        "solveCaptcha": {
+         "description": "Indicates if captcha solving is enabled",
+         "type": "boolean"
+        },
+        "status": {
+         "description": "Status of the session",
+         "enum": [
+          "live",
+          "released",
+          "failed"
+         ],
+         "type": "string"
+        },
+        "stealthConfig": {
+         "additionalProperties": false,
+         "description": "Stealth configuration for the session",
+         "properties": {
+          "autoCaptchaSolving": {
+           "description": "When true, captchas will be automatically solved when detected. When false, use the solve endpoints to manually initiate solving.",
+           "type": "boolean"
+          },
+          "humanizeInteractions": {
+           "description": "This flag will make the browser act more human-like by moving the mouse in a more natural way",
+           "type": "boolean"
+          },
+          "skipFingerprintInjection": {
+           "description": "This flag will skip the fingerprint generation for the session.",
+           "type": "boolean"
+          }
+         },
+         "type": "object"
+        },
+        "timeout": {
+         "description": "Session timeout duration in milliseconds",
+         "maximum": 9007199254740991,
+         "minimum": -9007199254740991,
+         "type": "integer"
+        },
+        "userAgent": {
+         "description": "User agent string used in the session",
+         "type": "string"
+        },
+        "websocketUrl": {
+         "description": "URL for the session's WebSocket connection",
+         "type": "string"
+        }
+       },
+       "required": [
+        "id",
+        "signals",
+        "createdAt",
+        "status",
+        "duration",
+        "eventCount",
+        "timeout",
+        "dimensions",
+        "creditsUsed",
+        "websocketUrl",
+        "debugUrl",
+        "sessionViewerUrl",
+        "proxySource",
+        "proxyBytesUsed",
+        "optimizeBandwidth",
+        "browserMode"
+       ],
+       "type": "object"
+      },
+      "type": "array"
+     },
+     "totalCount": {
+      "description": "Exact number of live sessions in the organization/project scope. Only included for status=live without metadata, signal, releaseReason, createdAfter or createdBefore filters. Other queries omit this field; use nextCursor to paginate until it is null.",
+      "maximum": 9007199254740991,
+      "minimum": -9007199254740991,
+      "type": "integer"
+     }
+    },
+    "required": [
+     "sessions",
+     "nextCursor"
+    ],
+    "title": "sessionsResponse",
+    "type": "object",
+    "x-steel-sdk": {
+     "model": "sessions.sessionslist"
+    }
+   }
+  }
+ },
+ "info": {
+  "contact": {
+   "email": "support@steel.dev",
+   "name": "Steel Team"
+  },
+  "description": "Steel (https://steel.dev) is an open-source browser API purpose-built for AI agents.\n        \nIt offers endpoints for various browser actions and session management, enabling agents to navigate the web for information over long running browser sessions.\n    \n**Key Capabilities:**\n- Control fleets of browser sessions in the cloud via API or Python/Node SDKs\n- Easily extract page data as cleaned HTML, markdown, PDFs, or screenshots\n- Access data behind logins with persistent cookies and automatic sign-in\n- Render complex client-side content with JavaScript execution\n- Bypass anti-bot measures with rotating proxies, stealth configs, and CAPTCHA solving\n- Reduce token usage and costs by up to 80% with optimized page formats\n- Reuse session and cookie data across multiple runs\n- Debug with ease using live session viewers, replays, and embeddings\n\n**Target Audience:**\n- AI engineers and developers working with online LLMs\n- Users with their own infrastructure looking to offload browser hosting operations\n- Users who need to scrape the web for information\n- QA teams who need to test web applications\n\n**Get Started:**\n- Open-source: Available as a Docker container for easy integration and scaling\n- Cloud API: Fully hosted and managed, no setup required. Get an API key at https://steel.dev\n- SDK: Available in Python, JavaScript, and more\n\n**Documentation:**\n- Check out the full documentation at https://steel.dev/docs\n- Explore the SDK documentation to get started with your project\n- Join our community on Discord for support and discussions",
+  "title": "Steel API",
+  "version": "0.0.1"
+ },
+ "openapi": "3.0.3",
+ "paths": {
+  "/v1/profiles": {
+   "get": {
+    "description": "Retrieve a list of all profiles",
+    "operationId": "listProfiles",
+    "parameters": [
+     {
+      "description": "Project to query profiles from",
+      "in": "query",
+      "name": "projectId",
+      "required": false,
+      "schema": {
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileListResponse"
+        }
+       }
+      },
+      "description": "Default Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     }
+    },
+    "summary": "List all profiles",
+    "tags": [
+     "Profiles"
+    ],
+    "x-steel-sdk": {
+     "method": "profiles.list"
+    }
+   }
+  },
+  "/v1/profiles/{id}": {
+   "delete": {
+    "description": "Delete the profile and its stored browser data immediately, with a final asynchronous cleanup pass.",
+    "operationId": "deleteProfile",
+    "parameters": [
+     {
+      "description": "Project to query profiles from",
+      "in": "query",
+      "name": "projectId",
+      "required": false,
+      "schema": {
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Profile"
+        }
+       }
+      },
+      "description": "Default Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     }
+    },
+    "summary": "Delete a profile",
+    "tags": [
+     "Profiles"
+    ],
+    "x-steel-sdk": {
+     "method": "profiles.delete"
+    }
+   },
+   "get": {
+    "description": "Retrieve a profile by ID",
+    "operationId": "getProfile",
+    "parameters": [
+     {
+      "description": "Project to query profiles from",
+      "in": "query",
+      "name": "projectId",
+      "required": false,
+      "schema": {
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Profile"
+        }
+       }
+      },
+      "description": "Default Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     }
+    },
+    "summary": "Get a profile",
+    "tags": [
+     "Profiles"
+    ],
+    "x-steel-sdk": {
+     "method": "profiles.get"
+    }
+   }
+  },
+  "/v1/sessions": {
+   "get": {
+    "description": "Fetches all active sessions for the current organization.",
+    "operationId": "get_sessions",
+    "parameters": [
+     {
+      "description": "Cursor ID for pagination",
+      "in": "query",
+      "name": "cursorId",
+      "required": false,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "description": "Number of sessions to return. Default is 50, max is 100.",
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "type": "integer"
+      }
+     },
+     {
+      "description": "Filter sessions by current status",
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "enum": [
+        "live",
+        "released",
+        "failed"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "description": "Filter released sessions by why they ended. Live sessions have no release reason and are excluded whenever this is set. Without an explicit status, matching failed sessions are included.",
+      "in": "query",
+      "name": "releaseReason",
+      "required": false,
+      "schema": {
+       "enum": [
+        "user_requested",
+        "timeout",
+        "inactivity_timeout",
+        "creation_timeout",
+        "startup_failed",
+        "browser_closed",
+        "browser_crashed"
+       ],
+       "type": "string"
+      }
+     },
+     {
+      "description": "Filter sessions by project",
+      "in": "query",
+      "name": "projectId",
+      "required": false,
+      "schema": {
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Only sessions created at or after this ISO 8601 timestamp, e.g. 2026-10-01T00:00:00Z.",
+      "in": "query",
+      "name": "createdAfter",
+      "required": false,
+      "schema": {
+       "format": "date-time",
+       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Only sessions created before this ISO 8601 timestamp.",
+      "in": "query",
+      "name": "createdBefore",
+      "required": false,
+      "schema": {
+       "format": "date-time",
+       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+       "type": "string"
+      }
+     },
+     {
+      "description": "Signals the session must carry; repeat the parameter to require several. All must match. Derived signals are finalized at release.",
+      "in": "query",
+      "name": "signal",
+      "required": false,
+      "schema": {
+       "items": {
+        "enum": [
+         "captcha_encountered",
+         "proxy_connection_failed",
+         "session_timeout_exceeded",
+         "bot_detection_triggered",
+         "context_restored"
+        ],
+        "type": "string"
+       },
+       "maxItems": 10,
+       "minItems": 1,
+       "type": "array"
+      }
+     },
+     {
+      "description": "Exact-match metadata filters, e.g. metadata[environment]=production. All entries must match. Values match the stored string exactly; numbers and booleans are stored as strings, so metadata[attempt]=3 matches attempt sent as 3 or \"3\".",
+      "explode": true,
+      "in": "query",
+      "name": "metadata",
+      "required": false,
+      "schema": {
+       "additionalProperties": {
+        "maxLength": 1024,
+        "minLength": 1,
+        "type": "string"
+       },
+       "type": "object"
+      },
+      "style": "deepObject"
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionsResponse"
+        }
+       }
+      },
+      "description": "Response containing a list of browser sessions with pagination details."
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     }
+    },
+    "summary": "List all sessions",
+    "tags": [
+     "Sessions"
+    ],
+    "x-steel-sdk": {
+     "method": "sessions.list",
+     "paginate": "sessions_cursor"
+    }
+   },
+   "post": {
+    "description": "Creates a new session with the provided configuration.",
+    "operationId": "create_session",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateSessionRequest"
+       }
+      }
+     },
+     "required": false
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionResponse"
+        }
+       }
+      },
+      "description": "Represents the data structure for a browser session, including its configuration and status."
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     },
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     },
+     "409": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     },
+     "429": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     },
+     "503": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     },
+     "504": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     }
+    },
+    "summary": "Create a session",
+    "tags": [
+     "Sessions"
+    ],
+    "x-steel-sdk": {
+     "method": "sessions.create"
+    }
+   }
+  },
+  "/v1/sessions/{id}": {
+   "get": {
+    "description": "Retrieves details of a specific session by ID.",
+    "operationId": "get_session",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionResponse"
+        }
+       }
+      },
+      "description": "Represents the data structure for a browser session, including its configuration and status."
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     }
+    },
+    "summary": "Get session details",
+    "tags": [
+     "Sessions"
+    ],
+    "x-steel-sdk": {
+     "method": "sessions.retrieve"
+    }
+   }
+  },
+  "/v1/sessions/{id}/release": {
+   "post": {
+    "description": "Releases a specific session by ID.",
+    "operationId": "release_session",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "id",
+      "required": true,
+      "schema": {
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReleaseSessionResponse"
+        }
+       }
+      },
+      "description": "Response for releasing a single session."
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     },
+     "404": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     },
+     "500": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      },
+      "description": "An error response from the API"
+     }
+    },
+    "summary": "Release a session",
+    "tags": [
+     "Sessions"
+    ],
+    "x-steel-sdk": {
+     "method": "sessions.release"
+    }
+   }
+  }
+ },
+ "servers": [
+  {
+   "description": "Steel production server",
+   "url": "https://api.steel.dev"
+  }
+ ],
+ "x-source-sha256": "d9f34259c6bc9b358ef92c9ab66b050690a239e7b1ac0bb24a021f1c669d5fe2",
+ "x-trimmed-operations": [
+  "post /v1/sessions",
+  "get /v1/sessions",
+  "get /v1/sessions/{id}",
+  "post /v1/sessions/{id}/release",
+  "get /v1/profiles",
+  "get /v1/profiles/{id}",
+  "delete /v1/profiles/{id}"
+ ]
+}
