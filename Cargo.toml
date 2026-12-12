@@ -3,6 +3,7 @@ members = [
     "crates/browserharbor",
     "crates/browserharbor-cli",
     "crates/browserharbor-py",
+    "crates/browserharbor-napi",
 ]
 resolver = "3"
 

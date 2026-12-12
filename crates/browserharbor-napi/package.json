@@ -1,0 +1,54 @@
+{
+  "name": "browserharbor-rs",
+  "version": "0.1.0",
+  "description": "TypeScript / Bun / Node bindings for browserharbor: hosted browser sessions (Steel, Browserbase, Kernel) and local Chromium behind one API",
+  "license": "MIT",
+  "homepage": "https://github.com/phil65/browserharbor",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/phil65/browserharbor.git",
+    "directory": "crates/browserharbor-napi"
+  },
+  "keywords": [
+    "browser",
+    "cdp",
+    "playwright",
+    "puppeteer",
+    "agents",
+    "steel",
+    "browserbase",
+    "kernel",
+    "napi"
+  ],
+  "main": "index.js",
+  "types": "index.d.ts",
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "README.md"
+  ],
+  "napi": {
+    "binaryName": "browserharbor-rs",
+    "packageName": "browserharbor-rs",
+    "targets": [
+      "x86_64-unknown-linux-gnu",
+      "aarch64-unknown-linux-gnu",
+      "x86_64-apple-darwin",
+      "aarch64-apple-darwin",
+      "x86_64-pc-windows-msvc"
+    ]
+  },
+  "scripts": {
+    "artifacts": "napi artifacts",
+    "build": "napi build --platform",
+    "build:release": "napi build --platform --release",
+    "prepublishOnly": "napi pre-publish -t npm",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@napi-rs/cli": "^3.0.0",
+    "@types/bun": "latest",
+    "typescript": "^5.8.0"
+  }
+}

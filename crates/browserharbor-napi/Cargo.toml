@@ -1,0 +1,24 @@
+[package]
+name = "browserharbor-napi"
+description = "TypeScript / Bun / Node native bindings for browserharbor"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+browserharbor = { workspace = true, features = ["all"] }
+napi = { version = "3", features = ["async", "napi8", "serde-json"] }
+napi-derive = "3"
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[build-dependencies]
+napi-build = "2"

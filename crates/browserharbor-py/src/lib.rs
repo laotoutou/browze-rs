@@ -6,24 +6,73 @@ use std::time::Duration;
 
 use browserharbor::{
     Browsers, ClientOptions, Error, ExposeSecret, ListFilter, LiveViewMode, LocalEngine,
-    LocalOptions, Method, Profile, ProfileRef, ProviderKind, Session, SessionGuard,
-    SessionOptions,
+    LocalOptions, Method, Profile, ProfileRef, ProviderKind, Session, SessionGuard, SessionOptions,
 };
 use pyo3::create_exception;
 use pyo3::exceptions::{PyException, PyResourceWarning, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyTuple};
 
-create_exception!(browserharbor_rs, BrowserHarborError, PyException, "Base class of all errors.");
-create_exception!(browserharbor_rs, UnsupportedError, BrowserHarborError, "The provider cannot honour this option or operation (raised before anything is started).");
-create_exception!(browserharbor_rs, InvalidOptionError, BrowserHarborError, "An option value is out of range or malformed.");
-create_exception!(browserharbor_rs, ConfigError, BrowserHarborError, "Missing or inconsistent configuration (for example no API key).");
-create_exception!(browserharbor_rs, AuthError, BrowserHarborError, "The provider rejected the API key (401).");
-create_exception!(browserharbor_rs, PlanError, BrowserHarborError, "Not allowed for this account or plan (402 / 403).");
-create_exception!(browserharbor_rs, RateLimitError, BrowserHarborError, "Rate limited (429).");
-create_exception!(browserharbor_rs, NotFoundError, BrowserHarborError, "Session or profile not found.");
-create_exception!(browserharbor_rs, ApiError, BrowserHarborError, "Other error response of the provider.");
-create_exception!(browserharbor_rs, LaunchError, BrowserHarborError, "The local browser could not be started.");
+create_exception!(
+    browserharbor_rs,
+    BrowserHarborError,
+    PyException,
+    "Base class of all errors."
+);
+create_exception!(
+    browserharbor_rs,
+    UnsupportedError,
+    BrowserHarborError,
+    "The provider cannot honour this option or operation (raised before anything is started)."
+);
+create_exception!(
+    browserharbor_rs,
+    InvalidOptionError,
+    BrowserHarborError,
+    "An option value is out of range or malformed."
+);
+create_exception!(
+    browserharbor_rs,
+    ConfigError,
+    BrowserHarborError,
+    "Missing or inconsistent configuration (for example no API key)."
+);
+create_exception!(
+    browserharbor_rs,
+    AuthError,
+    BrowserHarborError,
+    "The provider rejected the API key (401)."
+);
+create_exception!(
+    browserharbor_rs,
+    PlanError,
+    BrowserHarborError,
+    "Not allowed for this account or plan (402 / 403)."
+);
+create_exception!(
+    browserharbor_rs,
+    RateLimitError,
+    BrowserHarborError,
+    "Rate limited (429)."
+);
+create_exception!(
+    browserharbor_rs,
+    NotFoundError,
+    BrowserHarborError,
+    "Session or profile not found."
+);
+create_exception!(
+    browserharbor_rs,
+    ApiError,
+    BrowserHarborError,
+    "Other error response of the provider."
+);
+create_exception!(
+    browserharbor_rs,
+    LaunchError,
+    BrowserHarborError,
+    "The local browser could not be started."
+);
 
 fn to_py(err: Error) -> PyErr {
     let msg = err.to_string();
@@ -60,8 +109,9 @@ fn json_to_py<'py>(py: Python<'py>, value: &serde_json::Value) -> PyResult<Bound
 fn secs(name: &str, value: Option<f64>) -> PyResult<Option<Duration>> {
     value
         .map(|s| {
-            Duration::try_from_secs_f64(s)
-                .map_err(|_| PyValueError::new_err(format!("{name} must be a non-negative number of seconds")))
+            Duration::try_from_secs_f64(s).map_err(|_| {
+                PyValueError::new_err(format!("{name} must be a non-negative number of seconds"))
+            })
         })
         .transpose()
 }
@@ -128,8 +178,17 @@ fn open(
 ) -> PyResult<PyBrowsers> {
     let kind: ProviderKind = provider.parse().map_err(to_py)?;
     let opts = client_options(
-        api_key, base_url, project_id, http_timeout, client_id, chrome, engine, no_sandbox,
-        profiles_dir, browser_args, launch_timeout,
+        api_key,
+        base_url,
+        project_id,
+        http_timeout,
+        client_id,
+        chrome,
+        engine,
+        no_sandbox,
+        profiles_dir,
+        browser_args,
+        launch_timeout,
     )?;
     Browsers::open(kind, opts)
         .map(|inner| PyBrowsers { inner })
@@ -153,8 +212,17 @@ fn open_auto(
     launch_timeout: Option<f64>,
 ) -> PyResult<PyBrowsers> {
     let opts = client_options(
-        None, None, project_id, http_timeout, client_id, chrome, engine, no_sandbox, profiles_dir,
-        browser_args, launch_timeout,
+        None,
+        None,
+        project_id,
+        http_timeout,
+        client_id,
+        chrome,
+        engine,
+        no_sandbox,
+        profiles_dir,
+        browser_args,
+        launch_timeout,
     )?;
     Browsers::open_auto(opts)
         .map(|inner| PyBrowsers { inner })
@@ -301,7 +369,11 @@ impl PyBrowsers {
     }
 
     fn __repr__(&self) -> String {
-        format!("<Browsers provider={} client_id={}>", self.inner.kind(), self.inner.client_id())
+        format!(
+            "<Browsers provider={} client_id={}>",
+            self.inner.kind(),
+            self.inner.client_id()
+        )
     }
 
     /// Check session options without starting anything.
@@ -356,7 +428,11 @@ impl PyBrowsers {
         limit: Option<usize>,
     ) -> PyResult<Bound<'py, PyAny>> {
         let b = self.inner.clone();
-        let mut filter = if all { ListFilter::all() } else { ListFilter::active() };
+        let mut filter = if all {
+            ListFilter::all()
+        } else {
+            ListFilter::active()
+        };
         filter.labels = labels.unwrap_or_default();
         filter.limit = limit;
         pyo3_async_runtimes::tokio::future_into_py(py, async move {
@@ -378,9 +454,10 @@ impl PyBrowsers {
     /// Close every active session of the account / provider. Returns the closed ids.
     fn close_all<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let b = self.inner.clone();
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
-            b.close_all().await.map_err(to_py)
-        })
+        pyo3_async_runtimes::tokio::future_into_py(
+            py,
+            async move { b.close_all().await.map_err(to_py) },
+        )
     }
 
     /// Close the active sessions carrying all `labels` (default: this client's label).
@@ -397,9 +474,18 @@ impl PyBrowsers {
     }
 
     #[pyo3(signature = (id, *, read_only=false))]
-    fn live_view<'py>(&self, py: Python<'py>, id: String, read_only: bool) -> PyResult<Bound<'py, PyAny>> {
+    fn live_view<'py>(
+        &self,
+        py: Python<'py>,
+        id: String,
+        read_only: bool,
+    ) -> PyResult<Bound<'py, PyAny>> {
         let b = self.inner.clone();
-        let mode = if read_only { LiveViewMode::ReadOnly } else { LiveViewMode::Interactive };
+        let mode = if read_only {
+            LiveViewMode::ReadOnly
+        } else {
+            LiveViewMode::Interactive
+        };
         pyo3_async_runtimes::tokio::future_into_py(py, async move {
             let url = b.live_view(&id, mode).await.map_err(to_py)?;
             Ok(url.expose_secret().to_string())
@@ -407,15 +493,27 @@ impl PyBrowsers {
     }
 
     #[pyo3(signature = (name=None))]
-    fn create_profile<'py>(&self, py: Python<'py>, name: Option<String>) -> PyResult<Bound<'py, PyAny>> {
+    fn create_profile<'py>(
+        &self,
+        py: Python<'py>,
+        name: Option<String>,
+    ) -> PyResult<Bound<'py, PyAny>> {
         let b = self.inner.clone();
         pyo3_async_runtimes::tokio::future_into_py(py, async move {
-            b.create_profile(name.as_deref()).await.map(PyProfile::from).map_err(to_py)
+            b.create_profile(name.as_deref())
+                .await
+                .map(PyProfile::from)
+                .map_err(to_py)
         })
     }
 
     #[pyo3(signature = (*, id=None, name=None))]
-    fn get_profile<'py>(&self, py: Python<'py>, id: Option<String>, name: Option<String>) -> PyResult<Bound<'py, PyAny>> {
+    fn get_profile<'py>(
+        &self,
+        py: Python<'py>,
+        id: Option<String>,
+        name: Option<String>,
+    ) -> PyResult<Bound<'py, PyAny>> {
         let r = profile_ref(id, name)?;
         let b = self.inner.clone();
         pyo3_async_runtimes::tokio::future_into_py(py, async move {
@@ -432,7 +530,12 @@ impl PyBrowsers {
     }
 
     #[pyo3(signature = (*, id=None, name=None))]
-    fn delete_profile<'py>(&self, py: Python<'py>, id: Option<String>, name: Option<String>) -> PyResult<Bound<'py, PyAny>> {
+    fn delete_profile<'py>(
+        &self,
+        py: Python<'py>,
+        id: Option<String>,
+        name: Option<String>,
+    ) -> PyResult<Bound<'py, PyAny>> {
         let r = profile_ref(id, name)?;
         let b = self.inner.clone();
         pyo3_async_runtimes::tokio::future_into_py(py, async move {
@@ -444,7 +547,10 @@ impl PyBrowsers {
     fn ensure_profile<'py>(&self, py: Python<'py>, name: String) -> PyResult<Bound<'py, PyAny>> {
         let b = self.inner.clone();
         pyo3_async_runtimes::tokio::future_into_py(py, async move {
-            b.ensure_profile(&name).await.map(PyProfile::from).map_err(to_py)
+            b.ensure_profile(&name)
+                .await
+                .map(PyProfile::from)
+                .map_err(to_py)
         })
     }
 
@@ -515,7 +621,11 @@ impl PyLaunch {
     }
 
     #[pyo3(signature = (*_args))]
-    fn __aexit__<'py>(&self, py: Python<'py>, _args: &Bound<'py, PyTuple>) -> PyResult<Bound<'py, PyAny>> {
+    fn __aexit__<'py>(
+        &self,
+        py: Python<'py>,
+        _args: &Bound<'py, PyTuple>,
+    ) -> PyResult<Bound<'py, PyAny>> {
         let session = self
             .session
             .lock()
@@ -669,7 +779,11 @@ impl PySession {
     fn live_view<'py>(&self, py: Python<'py>, read_only: bool) -> PyResult<Bound<'py, PyAny>> {
         let b = self.browsers.clone();
         let id = self.session.id.clone();
-        let mode = if read_only { LiveViewMode::ReadOnly } else { LiveViewMode::Interactive };
+        let mode = if read_only {
+            LiveViewMode::ReadOnly
+        } else {
+            LiveViewMode::Interactive
+        };
         pyo3_async_runtimes::tokio::future_into_py(py, async move {
             let url = b.live_view(&id, mode).await.map_err(to_py)?;
             Ok(url.expose_secret().to_string())
@@ -682,7 +796,11 @@ impl PySession {
     }
 
     #[pyo3(signature = (*_args))]
-    fn __aexit__<'py>(&self, py: Python<'py>, _args: &Bound<'py, PyTuple>) -> PyResult<Bound<'py, PyAny>> {
+    fn __aexit__<'py>(
+        &self,
+        py: Python<'py>,
+        _args: &Bound<'py, PyTuple>,
+    ) -> PyResult<Bound<'py, PyAny>> {
         self.close(py)
     }
 }
@@ -694,8 +812,10 @@ impl Drop for PySession {
         };
         if Arc::strong_count(&guard) == 1 && guard.is_owned_open() {
             let msg = format!(
-                "browserharbor session {} ({}) was not closed; closing it now. Use `async with` or `await session.close()`.",
-                guard.id, guard.provider
+                "{} session {} ({}) was not closed; closing it now. Use `async with` or `await session.close()`.",
+                browserharbor::NAME,
+                guard.id,
+                guard.provider
             );
             Python::attach(|py| {
                 let category = py.get_type::<PyResourceWarning>();
@@ -705,9 +825,11 @@ impl Drop for PySession {
                     err.write_unraisable(py, None);
                 }
             });
+            // The guard's Drop closes the session; hosted providers need the runtime.
+            let _runtime = pyo3_async_runtimes::tokio::get_runtime().enter();
+            drop(guard);
+            return;
         }
-        // The guard's Drop closes an open session; it needs the runtime for hosted providers.
-        let _runtime = pyo3_async_runtimes::tokio::get_runtime().enter();
         drop(guard);
     }
 }
@@ -735,7 +857,10 @@ impl From<Profile> for PyProfile {
 #[pymethods]
 impl PyProfile {
     fn __repr__(&self) -> String {
-        format!("<Profile provider={} id={} name={:?}>", self.provider, self.id, self.name)
+        format!(
+            "<Profile provider={} id={} name={:?}>",
+            self.provider, self.id, self.name
+        )
     }
 }
 
