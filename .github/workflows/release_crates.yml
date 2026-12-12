@@ -1,0 +1,49 @@
+name: Release crates.io packages
+
+# Verifies packaging for `browserharbor` and publishes `browserharbor` + `browserharbor-cli` to crates.io on a
+# GitHub release using OIDC Trusted Publishing (`rust-lang/crates-io-auth-action`).
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  publish:
+    name: Package & publish to crates.io
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # crates.io Trusted Publishing
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: crates-publish
+
+      - name: Verify browserharbor crate packages cleanly
+        run: cargo package --locked -p browserharbor
+
+      - name: Authenticate with crates.io (OIDC)
+        if: github.event_name == 'release'
+        id: auth
+        uses: rust-lang/crates-io-auth-action@v1
+
+      - name: Publish to crates.io
+        if: github.event_name == 'release'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: |
+          cargo publish --locked -p browserharbor
+          # Brief pause for sparse index propagation before publishing the dependent CLI crate.
+          sleep 10
+          cargo publish --locked -p browserharbor-cli

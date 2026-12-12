@@ -1647,6 +1647,9 @@
      "401": {
       "$ref": "#/components/responses/Unauthorized"
      },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
      "500": {
       "$ref": "#/components/responses/InternalError"
      }
@@ -2157,7 +2160,7 @@
    "url": "https://api.onkernel.com"
   }
  ],
- "x-source-sha256": "f1b25f521977a359276091814d042d3388155c0c35b5600914a32c170a54395a",
+ "x-source-sha256": "73f4563fffeef9fe819bdd3850020bf2be98910c126f612094c95f1fb1d59302",
  "x-trimmed-operations": [
   "post /browsers",
   "get /browsers",

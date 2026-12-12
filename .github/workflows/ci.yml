@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check-and-test:
+    # ubuntu-latest ships Google Chrome, so the local-provider tests launch a real browser here.
+    name: Linux (fmt, clippy, test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - run: cargo test --workspace --all-features
+
+  feature-matrix:
+    name: Feature matrix (${{ matrix.features }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        features:
+          - "--no-default-features"
+          - "--no-default-features --features local"
+          - "--no-default-features --features steel"
+          - "--no-default-features --features browserbase"
+          - "--no-default-features --features kernel"
+          - "--no-default-features --features schema"
+          - "--all-features"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy -p browserharbor --all-targets ${{ matrix.features }} -- -D warnings
+
+  local-browser:
+    # Real launches of the local provider (launch, CDP connect, close, no process left, browser
+    # killed with a SIGKILLed owner) on the other Unix runner; Linux runs them in check-and-test.
+    name: Local browser (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Chrome is installed
+        run: |
+          echo "CHROME_PATH=/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" >> "$GITHUB_ENV"
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version
+      - run: cargo test -p browserharbor --test local_chromium
+      - run: cargo test -p browserharbor-cli --test cli
+
+  steel-self-hosted:
+    # The open-source steel-browser serves the same session API as Steel cloud, no account needed.
+    name: Steel self-hosted (Docker)
+    runs-on: ubuntu-latest
+    services:
+      steel:
+        image: ghcr.io/steel-dev/steel-browser:latest
+        ports:
+          - 3000:3000
+          - 9223:9223
+    env:
+      STEEL_SELF_HOSTED_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Wait for steel-browser
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:3000/v1/health && exit 0
+            sleep 2
+          done
+          echo "steel-browser did not become healthy" && exit 1
+      - run: cargo test -p browserharbor --test steel_self_hosted -- --nocapture
+
+  python-bindings:
+    name: Python bindings
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - uses: astral-sh/setup-uv@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cd crates/browserharbor-py && uv sync && uv run pytest -q
+
+  napi-bindings:
+    name: TypeScript / Bun bindings
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cd crates/browserharbor-napi && bun install && bun run build && bun run typecheck && bun test
