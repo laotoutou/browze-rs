@@ -1,0 +1,23 @@
+[package]
+name = "browserharbor-py"
+description = "Async Python bindings for browserharbor"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "_browserharbor_rs"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+browserharbor = { workspace = true, features = ["all"] }
+browserharbor-cli.workspace = true
+chrono.workspace = true
+pyo3 = { version = "0.30", features = ["abi3-py314", "chrono"] }
+pyo3-async-runtimes = { version = "0.30", features = ["tokio-runtime"] }
+serde_json.workspace = true
+tokio.workspace = true

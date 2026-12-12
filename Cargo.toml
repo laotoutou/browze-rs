@@ -2,6 +2,7 @@
 members = [
     "crates/browserharbor",
     "crates/browserharbor-cli",
+    "crates/browserharbor-py",
 ]
 resolver = "3"
 
@@ -16,6 +17,7 @@ repository = "https://github.com/phil65/browserharbor"
 [workspace.dependencies]
 # The crates of this workspace: the only place where the core crate's name and path appear.
 browserharbor = { version = "0.1.0", path = "crates/browserharbor" }
+browserharbor-cli = { version = "0.1.0", path = "crates/browserharbor-cli" }
 
 async-trait = "0.1"
 chrono = { version = "0.4", features = ["serde"] }
