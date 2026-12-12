@@ -1,0 +1,67 @@
+#:schema https://raw.githubusercontent.com/phil65/repodeck/main/schema/repodeck.schema.json
+schema_version = 1
+
+[[watch]]
+name = "Steel OpenAPI"
+type = "github-commits"
+repo = "steel-dev/sdk"
+branch = "main"
+paths = ["openapi.json"]
+pin = "90cc86f673e2"
+url = "https://github.com/steel-dev/sdk/blob/main/openapi.json"
+code = ["crates/browze/src/providers/steel.rs", "crates/browze/tests/fixtures/specs/steel.json"]
+
+[[watch]]
+name = "steel-browser (self-hosted)"
+type = "github-commits"
+repo = "steel-dev/steel-browser"
+branch = "main"
+pin = "d9b1f0ab0343"
+code = ["crates/browze/src/providers/steel.rs", "crates/browze/tests/steel_self_hosted.rs"]
+
+[[watch]]
+name = "Kernel OpenAPI"
+type = "http-schema"
+url = "https://api.onkernel.com/spec.json"
+format = "openapi"
+normalize_json = false
+pin_sha256 = "73f4563fffeef9fe819bdd3850020bf2be98910c126f612094c95f1fb1d59302"
+code = ["crates/browze/src/providers/kernel.rs", "crates/browze/tests/fixtures/specs/kernel.json"]
+
+[[watch]]
+name = "Browserbase API"
+type = "manual"
+url = "https://docs.browserbase.com/reference/api/overview.md"
+pin = "v1"
+last_checked = "2026-12-12"
+cadence = "30d"
+code = ["crates/browze/src/providers/browserbase.rs", "crates/browze/tests/fixtures/specs/browserbase.json"]
+
+[[watch]]
+name = "MCP specification"
+type = "github-release"
+repo = "modelcontextprotocol/modelcontextprotocol"
+pin = "2026-07-28"
+url = "https://modelcontextprotocol.io/specification/latest"
+code = ["crates/browze-cli/src/mcp.rs"]
+
+[[watch]]
+name = "rmcp crate"
+type = "crate"
+package = "rmcp"
+pin = "3.13.0"
+code = ["crates/browze-cli/src/mcp.rs"]
+
+[[tasks]]
+id = "check-all"
+name = "Format, clippy & test workspace"
+kind = "verify"
+cmd = "cargo fmt --all --check && cargo clippy --workspace --all-targets --all-features -- -D warnings && cargo test --workspace --all-features"
+cadence = "7d"
+
+[[tasks]]
+id = "sync-kernel"
+name = "Sync Kernel provider to updated OpenAPI spec"
+kind = "sync"
+watch = "Kernel OpenAPI"
+prompt = "Re-download https://api.onkernel.com/spec.json, run scripts/trim_spec.py, diff against crates/browze/tests/fixtures/specs/kernel.json, update crates/browze/src/providers/kernel.rs and AGENTS.md."
