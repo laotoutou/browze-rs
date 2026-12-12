@@ -2,11 +2,11 @@ from collections.abc import Generator
 from datetime import datetime
 from os import PathLike
 from types import TracebackType
-from typing import Any, Literal, NotRequired, Self, TypeAlias, TypedDict, Unpack
+from typing import Any, Literal, NotRequired, Self, TypedDict, Unpack
 
 __version__: str
 
-ProviderName: TypeAlias = Literal["local", "steel", "browserbase", "kernel"]
+type ProviderName = Literal["local", "steel", "browserbase", "kernel"]
 
 class BrowserHarborError(Exception): ...
 class UnsupportedError(BrowserHarborError): ...
