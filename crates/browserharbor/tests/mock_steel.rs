@@ -508,3 +508,34 @@ fn spec_checker_catches_unknown_request_fields() {
 fn spec_checker_catches_incomplete_responses() {
     Spec::load("steel").check_response("get", "/v1/sessions/{id}", 200, &json!({"id": ID}));
 }
+
+#[tokio::test]
+async fn closing_an_ended_session_is_not_an_error() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/sessions"))
+        .respond_with(ResponseTemplate::new(201).set_body_json(session_json(ID, "live", json!({}))))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path(format!("/v1/sessions/{ID}/release")))
+        .respond_with(
+            ResponseTemplate::new(400)
+                .set_body_json(json!({"message": "session already released"})),
+        )
+        .mount(&server)
+        .await;
+    let mut ended = session_json(ID, "released", json!({}));
+    ended["releaseReason"] = json!("timeout");
+    Mock::given(method("GET"))
+        .and(path(format!("/v1/sessions/{ID}")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(ended))
+        .mount(&server)
+        .await;
+    let guard = browsers(&server)
+        .launch(&SessionOptions::default())
+        .await
+        .unwrap();
+    guard.close().await.unwrap();
+    assert!(guard.is_closed());
+}

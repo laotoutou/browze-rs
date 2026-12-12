@@ -323,7 +323,8 @@ impl BrowserProvider for BrowserbaseProvider {
             let resp = self.http.get("v1/sessions", &query).await?;
             for item in resp.as_array().cloned().unwrap_or_default() {
                 let session = Self::map_session(item)?;
-                if filter.matches(&session) {
+                // A session can move from PENDING to RUNNING between the two queries.
+                if filter.matches(&session) && !out.iter().any(|s: &Session| s.id == session.id) {
                     out.push(session);
                 }
             }

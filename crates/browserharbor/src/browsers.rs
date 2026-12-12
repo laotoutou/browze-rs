@@ -320,19 +320,27 @@ impl SessionGuard {
         !self.is_closed() && !self.detached.load(Ordering::SeqCst)
     }
 
-    /// Close the session. Idempotent.
+    /// Close the session. Idempotent; a session that already ended (timed out, released
+    /// elsewhere, gone) counts as closed.
     pub async fn close(&self) -> Result<()> {
         if self.closed.swap(true, Ordering::SeqCst) {
             return Ok(());
         }
-        if let Err(err) = self.provider.close_session(&self.session.id).await {
-            if matches!(err, Error::NotFound(_)) {
-                return Ok(());
-            }
-            self.closed.store(false, Ordering::SeqCst);
-            return Err(err);
+        let Err(err) = self.provider.close_session(&self.session.id).await else {
+            return Ok(());
+        };
+        if matches!(err, Error::NotFound(_)) {
+            return Ok(());
         }
-        Ok(())
+        // Providers answer a close of an ended session differently (4xx, or a 2xx); check.
+        match self.provider.get_session(&self.session.id).await {
+            Ok(current) if !current.status.is_active() => Ok(()),
+            Err(Error::NotFound(_)) => Ok(()),
+            _ => {
+                self.closed.store(false, Ordering::SeqCst);
+                Err(err)
+            }
+        }
     }
 
     /// Fetch the current state from the provider.
