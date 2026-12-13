@@ -166,6 +166,8 @@ unless created with `keep: true`.
 
 <!-- --8<-- [end:cli] -->
 
+MCP Registry name: `mcp-name: io.github.phil65/browze`
+
 ## Providers and capabilities
 
 <!-- --8<-- [start:providers] -->
