@@ -8,6 +8,11 @@ native bindings for **Python** (`pyo3`, async-only) and **TypeScript / Bun / Nod
 plus a single-binary **CLI & MCP server**. No browser automation: users connect Playwright,
 Puppeteer or chromiumoxide to the session's CDP URL. See [SPEC.md](SPEC.md) and [PLAN.md](PLAN.md).
 
+The docs site (`docs/`, `zensical.toml`, published by `docs.yml` to <https://phil65.github.io/browze-rs/>)
+includes sections of the README (`<!-- --8<-- [start:name] -->` markers): edit the text there.
+Preview with `uvx zensical serve`. Links between README sections use the site's URL. `docs.yml` adds the
+rustdoc of `browze` under `/rust/`. `docs/installation.md` is the only page that says there is no release yet.
+
 ## Layout
 
 - `crates/browze/`: core library (`error`, `model`, `provider` (trait + shared validation),

@@ -9,10 +9,14 @@ live-view URL, keep it alive, list it, close it, reuse persistent profiles, and 
 provider can do. Automation stays with Playwright, Puppeteer or chromiumoxide, which connect to
 the CDP URL.
 
+Documentation: <https://phil65.github.io/browze-rs/> · Rust API: <https://phil65.github.io/browze-rs/rust/browze/>
+
 > See [PLAN.md](PLAN.md) for the roadmap and [SPEC.md](SPEC.md) for the API and
 > each provider's field mapping.
 
 ## Highlights
+
+<!-- --8<-- [start:highlights] -->
 
 - **One shared core** for Rust (`browze`), Python and TypeScript (`browze-rs`) and
   the CLI / MCP server (`browze-cli`).
@@ -31,6 +35,8 @@ the CDP URL.
 - **Credentials** from `STEEL_API_KEY`, `BROWSERBASE_API_KEY` (+ optional
   `BROWSERBASE_PROJECT_ID`), `KERNEL_API_KEY`, or passed explicitly. Environment keys are never sent
   to a custom `base_url`.
+
+<!-- --8<-- [end:highlights] -->
 
 ## Installation
 
@@ -57,6 +63,8 @@ the CDP URL.
 
 ### Python + Playwright
 
+<!-- --8<-- [start:python] -->
+
 ```python
 import asyncio
 
@@ -78,7 +86,11 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
+<!-- --8<-- [end:python] -->
+
 ### TypeScript + Playwright (Bun / Node)
+
+<!-- --8<-- [start:typescript] -->
 
 ```ts
 import { open } from "browze-rs";
@@ -94,7 +106,11 @@ const browsers = open("kernel");
 } // `await using` closed the session here
 ```
 
+<!-- --8<-- [end:typescript] -->
+
 ### Rust + chromiumoxide
+
+<!-- --8<-- [start:rust] -->
 
 ```rust
 use browze::{Browsers, ClientOptions, ProviderKind, SessionOptions, Viewport};
@@ -120,7 +136,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+<!-- --8<-- [end:rust] -->
+
 ### CLI & MCP server
+
+<!-- --8<-- [start:cli] -->
 
 ```bash
 browze providers                      # compiled in / configured
@@ -144,7 +164,11 @@ browze completions zsh > _browze
 `live_view_url`, `list_profiles` and `ensure_profile`; sessions it created are closed when it stops
 unless created with `keep: true`.
 
+<!-- --8<-- [end:cli] -->
+
 ## Providers and capabilities
+
+<!-- --8<-- [start:providers] -->
 
 | Capability | local | steel | browserbase | kernel |
 |---|---|---|---|---|
@@ -171,6 +195,8 @@ Plan limits are not modelled: a feature the account's plan lacks fails with `Pla
 The local provider launches a Chromium-family browser (`--remote-debugging-port=0`; binary from
 `--chrome`, `CHROME_PATH` or the usual install paths) or, with `engine = lightpanda`,
 `lightpanda serve`. Steel's open-source `steel-browser` (Docker) works through `--base-url`.
+
+<!-- --8<-- [end:providers] -->
 
 ## Development
 
